@@ -40,7 +40,7 @@ assert weird["category"] is None and weird["date"] is None and weird["currency"]
 
 # --- Google y la IA simulados ---
 INBOX = {}  # id -> mensaje
-calls = {"revoked": [], "ai": 0, "ai_down": False}
+calls = {"revoked": [], "ai": 0, "ai_down": False, "statuses": []}
 gmail.exchange_code = lambda code, uri: "1//refresh-real" if code == "good-code-123" else (_ for _ in ()).throw(gmail.GmailError("código malo"))
 gmail.access_token = lambda refresh: "access"
 gmail.profile_email = lambda token: "Dary@Gmail.com"
@@ -50,10 +50,10 @@ gmail.revoke = lambda refresh: calls["revoked"].append(refresh)
 
 
 class FakeResponse:
-    status_code = 200
-
-    def __init__(self, payload):
+    def __init__(self, payload, status_code=200):
         self.payload = payload
+        self.status_code = status_code
+        self.text = "{}" if status_code == 200 else "{\"error\": {\"code\": %d}}" % status_code
 
     def json(self):
         return {"choices": [{"message": {"content": "```json\n" + json.dumps(self.payload) + "\n```"}}]}
@@ -64,6 +64,12 @@ def fake_ai(url, headers=None, json=None, timeout=None):
     if calls["ai_down"]:
         raise email_tx.httpx.ConnectError("sin red")
     text = json["messages"][1]["content"]
+    if calls["statuses"]:  # respuestas de error programadas por la prueba
+        status = calls["statuses"].pop(0)
+        if status != 200:
+            return FakeResponse({}, status)
+    if "Ilegible" in text:
+        return FakeResponse({}, 503)
     if "Promoción" in text:
         return FakeResponse({"is_transaction": False})
     if "Transferencia recibida" in text:
@@ -74,6 +80,7 @@ def fake_ai(url, headers=None, json=None, timeout=None):
 
 
 email_tx.httpx.post = fake_ai
+email_tx.time.sleep = lambda seconds: None  # sin pausas reales en la prueba
 
 
 def mail(msg_id, sender, subject, text):
@@ -133,19 +140,19 @@ with TestClient(app) as c:
     r = req("POST", "/email-sync/scan-now", expect=200)
     assert r["new_found"] == 0 and r["scanned_count"] == 0 and calls["ai"] == before and len(notifs()) == 2
 
-    # Por tandas: 10 correos nuevos -> 8 ahora, 2 en el siguiente escaneo
-    for i in range(10):
+    # Por tandas: 8 correos nuevos -> 6 ahora, 2 en el siguiente escaneo
+    for i in range(8):
         mail(f"b{i}", "BHD <alertas@bhd.com.do>", "Consumo realizado", f"Consumo {i} tarjeta ****1234")
     db = SessionLocal()
     synced_before = db.query(EmailIntegration).filter(EmailIntegration.user_id == uid).first().last_synced_at
     db.close()
     r = req("POST", "/email-sync/scan-now", expect=200)
-    assert r["scanned_count"] == 8 and r["remaining"] == 2 and "Quedan 2" in r["message"], r
+    assert r["scanned_count"] == 6 and r["remaining"] == 2 and "Quedan 2" in r["message"], r
     db = SessionLocal()
     assert db.query(EmailIntegration).filter(EmailIntegration.user_id == uid).first().last_synced_at == synced_before
     db.close()
     r = req("POST", "/email-sync/scan-now", expect=200)
-    assert r["scanned_count"] == 2 and r["remaining"] == 0 and len(notifs()) == 12
+    assert r["scanned_count"] == 2 and r["remaining"] == 0 and len(notifs()) == 10
 
     # Si la IA falla con todos los correos: error claro, se guarda para Configuración y nada queda marcado
     mail("x1", "BHD <alertas@bhd.com.do>", "Consumo realizado", "Consumo x1")
@@ -155,6 +162,27 @@ with TestClient(app) as c:
     calls["ai_down"] = False
     assert req("POST", "/email-sync/scan-now", expect=200)["new_found"] == 1  # se reintenta y entra
     assert req("GET", "/email-sync/status")["last_error"] is None
+
+    # Límite por minuto (429): un reintento corto y, si pasa, el correo entra
+    mail("r1", "BHD <alertas@bhd.com.do>", "Consumo realizado", "Consumo r1")
+    calls["statuses"] = [429]
+    assert req("POST", "/email-sync/scan-now", expect=200)["new_found"] == 1 and calls["statuses"] == []
+    # Si sigue en el límite, el error lo dice tal cual
+    mail("r2", "BHD <alertas@bhd.com.do>", "Consumo realizado", "Consumo r2")
+    calls["statuses"] = [429, 429]
+    assert "límite de uso" in req("POST", "/email-sync/scan-now", expect=400)["detail"]
+    # Clave o modelo rechazados: se nombra el código y qué revisar
+    calls["statuses"] = [401]
+    detail = req("POST", "/email-sync/scan-now", expect=400)["detail"]
+    assert "código 401" in detail and "AI_API_KEY" in detail, detail
+    calls["statuses"] = []
+    assert req("POST", "/email-sync/scan-now", expect=200)["new_found"] == 1  # r2 entra al recuperarse
+    # Fallo parcial: los que se leen entran y el mensaje dice cuántos quedaron para después
+    mail("p1", "BHD <alertas@bhd.com.do>", "Consumo realizado", "Consumo p1")
+    mail("p2", "BHD <alertas@bhd.com.do>", "Consumo realizado", "Ilegible p2")
+    r = req("POST", "/email-sync/scan-now", expect=200)
+    assert r["new_found"] == 1 and "1 no se pudieron leer" in r["message"] and "código 503" in r["message"], r
+    del INBOX["p2"]
 
     # Desconectar retira el permiso en Google y borra la conexión
     req("POST", "/email-sync/disconnect", expect=200)

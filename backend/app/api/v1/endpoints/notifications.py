@@ -121,7 +121,9 @@ def delete_notification(
 # EMAIL SYNC: lee las alertas bancarias de Gmail y crea borradores para confirmar
 # ==========================================
 # Correos procesados por escaneo: cada uno pasa por la IA y la función serverless tiene poco tiempo
-SCAN_BATCH = 8
+SCAN_BATCH = 6
+# Peticiones simultáneas a la IA: pocas para no chocar con su límite de uso por minuto
+AI_WORKERS = 2
 FIRST_SCAN_DAYS = 30
 
 
@@ -218,7 +220,7 @@ def scan_emails_now(
         cats = ensure_categories(db, current_user.id)
         expense_cats = [c.name for c in cats if c.kind == "expense"]
         income_cats = [c.name for c in cats if c.kind == "income"]
-        with ThreadPoolExecutor(max_workers=4) as pool:
+        with ThreadPoolExecutor(max_workers=AI_WORKERS) as pool:
             parsed = list(pool.map(lambda m: _safe_extract(m, expense_cats, income_cats), messages))
         if messages and all(isinstance(p, gmail.GmailError) for p in parsed):
             raise parsed[0]
@@ -229,6 +231,7 @@ def scan_emails_now(
 
     accounts = db.query(Account).filter(Account.user_id == current_user.id).all()
     found = 0
+    failed = [p for p in parsed if isinstance(p, gmail.GmailError)]
     for message, tx in zip(messages, parsed):
         if isinstance(tx, gmail.GmailError):
             continue  # se reintenta en el próximo escaneo
@@ -266,8 +269,12 @@ def scan_emails_now(
         message = "No hay alertas bancarias nuevas en tu correo."
     elif found:
         message = f"Encontramos {found} movimiento(s) nuevo(s). Revísalos en tus notificaciones."
+    elif failed:
+        message = "De los correos que se pudieron leer, ninguno era un movimiento de dinero."
     else:
         message = "Revisamos tus correos bancarios nuevos: ninguno era un movimiento de dinero."
+    if failed:
+        message += f" {len(failed)} no se pudieron leer ahora ({failed[0]}); se reintentan en el próximo escaneo."
     if remaining:
         message += f" Quedan {remaining} correo(s) por revisar: escanea de nuevo."
     return EmailScanResult(scanned_count=len(messages), new_found=found, message=message, remaining=remaining)
