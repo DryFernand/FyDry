@@ -38,7 +38,7 @@ import NotificationBell from "./NotificationBell";
 import QuickTransactionModal from "./QuickTransactionModal";
 import { apiRequest, checkFinancialAlertsApi, fetchEmailSyncStatusApi, postDueRecurringApi, scanEmailsNowApi } from "@/lib/api";
 import { useLanguage } from "@/context/LanguageContext";
-import { dispatchNativeAlerts } from "@/lib/pushNotifications";
+import { syncPushSubscription } from "@/lib/pushNotifications";
 import AiAssistantChat from "@/components/ai/AiAssistantChat";
 import CamilaGuidedTour from "@/components/ai/CamilaGuidedTour";
 
@@ -132,7 +132,6 @@ export default function DashboardLayout() {
       const alerts = await checkFinancialAlertsApi();
       const active = alerts.filter((n) => !n.isProcessed);
       setNotifications(active);
-      dispatchNativeAlerts(active);
     } catch (err) {
       console.warn("Error loading notifications:", err);
     }
@@ -142,6 +141,11 @@ export default function DashboardLayout() {
     loadGlobalNotifications();
     window.addEventListener("fydry_storage_updated", loadGlobalNotifications);
     return () => window.removeEventListener("fydry_storage_updated", loadGlobalNotifications);
+  }, []);
+
+  // Push: si este navegador ya estaba suscrito, se re-registra (renovaciones del navegador o cambio de cuenta)
+  useEffect(() => {
+    syncPushSubscription().catch((err) => console.warn("No se pudo sincronizar push:", err));
   }, []);
 
   // Asienta gastos/ingresos recurrentes vencidos al abrir el dashboard
@@ -188,7 +192,6 @@ export default function DashboardLayout() {
       "fydry_debts",
       "fydry_notifications",
       "fydry_user_settings",
-      "fydry_sent_native_alert_ids",
       "fydry_ai_confirm_actions",
       "fydry_ai_chat_v1",
       GMAIL_AUTOSCAN_KEY,

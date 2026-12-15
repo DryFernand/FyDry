@@ -42,6 +42,7 @@ from app.services.insights import (
 )
 from app.services.ledger import LIABILITY_TYPES, budget_period, get_account, money
 from app.services.categories import category_name
+from app.services.notify import add_once, send_pending_push
 
 router = APIRouter()
 
@@ -117,16 +118,28 @@ def post_due_recurring(db: Session = Depends(get_db), current_user: User = Depen
         record = record_expense if rec.kind == "expense" else record_income
         for occurrence in occurrences_until(rec.next_date, rec.frequency, today):
             try:
-                record(db, current_user.id, rec.account_id, rec.account_name, rec.category,
-                       rec.description, money(rec.amount), occurrence)
-            except HTTPException:
+                tx = record(db, current_user.id, rec.account_id, rec.account_name, rec.category,
+                            rec.description, money(rec.amount), occurrence)
+            except HTTPException as e:
                 # ensure_funds valida antes de modificar saldos: no queda nada a medias
                 skipped.append(f"{rec.description} ({occurrence.isoformat()})")
+                _notify_recurring(db, current_user.id, rec, occurrence, f"⚠️ No se pudo registrar: {rec.description}",
+                                  f"{e.detail} Se reintentará en la próxima revisión.", "skip")
                 break
             rec.next_date = next_occurrence(occurrence, rec.frequency)
             posted += 1
+            verb = "💳 Se cobró" if rec.kind == "expense" else "💰 Recibiste"
+            _notify_recurring(db, current_user.id, rec, occurrence, f"{verb}: {rec.description}",
+                              f"{money(rec.amount):,.2f} · {tx.account_name} · {occurrence.strftime('%d/%m')}. Registrado automáticamente.", "ok")
     db.commit()
+    send_pending_push(db, current_user)
     return PostDueResult(posted=posted, skipped=skipped)
+
+
+def _notify_recurring(db: Session, user_id: str, rec: RecurringTransaction, occurrence: date, title: str, message: str, kind: str) -> None:
+    """Aviso de un recurrente (ej. \"Se cobró: Netflix\"); llega por push. Solo informa, no abre un borrador."""
+    add_once(db, user_id=user_id, title=title[:255], message=message[:1000], source="system", target_type="account",
+             draft_data="{}", email_message_id=f"recurring-{kind}-{rec.id}-{occurrence.isoformat()}")
 
 
 # ==========================================

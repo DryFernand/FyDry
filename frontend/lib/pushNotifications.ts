@@ -1,148 +1,79 @@
 "use client";
 
-import { NotificationItem } from "@/components/dashboard/types";
-
-const SENT_ALERTS_STORAGE_KEY = "fydry_sent_native_alert_ids";
-
-// Set en memoria para deduplicación instantánea síncrona
-const inMemoryDispatchedIds = new Set<string>();
+import { fetchPushPublicKeyApi, subscribePushApi, unsubscribePushApi } from "@/lib/api";
 
 /**
- * Obtiene el conjunto de IDs de alertas que ya fueron emitidas en este dispositivo.
+ * Notificaciones push (Web Push): el servidor las envía aunque FyDry esté cerrada, una sola vez a todos
+ * los dispositivos del usuario. Aquí solo se suscribe o desuscribe este navegador.
  */
-function getDispatchedAlertIds(): Set<string> {
-  if (typeof window === "undefined") return inMemoryDispatchedIds;
-  try {
-    const raw = localStorage.getItem(SENT_ALERTS_STORAGE_KEY);
-    if (raw) {
-      const arr = JSON.parse(raw);
-      if (Array.isArray(arr)) {
-        arr.forEach((id) => inMemoryDispatchedIds.add(id));
-      }
-    }
-  } catch (err) {
-    console.warn("Error reading dispatched alert IDs:", err);
+export type PushState = "unsupported" | "needs-install" | "denied" | "off" | "on";
+
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isInstalled = () =>
+  window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+
+function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
+  const padded = (base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(padded);
+  const bytes = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+
+async function registration(): Promise<ServiceWorkerRegistration> {
+  await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+  return navigator.serviceWorker.ready;
+}
+
+/** Estado de push en este dispositivo. */
+export async function getPushState(): Promise<PushState> {
+  if (typeof window === "undefined") return "unsupported";
+  // En iPhone/iPad, Safari solo permite push si FyDry está agregada a la pantalla de inicio
+  if (isIOS() && !isInstalled()) return "needs-install";
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "unsupported";
+  if (Notification.permission === "denied") return "denied";
+  if (Notification.permission !== "granted") return "off";
+  const reg = await navigator.serviceWorker.getRegistration("/");
+  return (await reg?.pushManager.getSubscription()) ? "on" : "off";
+}
+
+/** Pide permiso, suscribe este navegador y lo registra en FyDry. Lanza un Error con mensaje para el usuario. */
+export async function enablePush(): Promise<void> {
+  const state = await getPushState();
+  if (state === "needs-install") {
+    throw new Error("En iPhone, primero agrega FyDry a la pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí.");
   }
-  return inMemoryDispatchedIds;
+  if (state === "unsupported") throw new Error("Este navegador no admite notificaciones push.");
+  if (state === "denied") {
+    throw new Error("Bloqueaste las notificaciones para FyDry. Actívalas en la configuración del navegador y vuelve a intentarlo.");
+  }
+  if ((await Notification.requestPermission()) !== "granted") throw new Error("No diste permiso para mostrar notificaciones.");
+
+  const reg = await registration();
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    const key = await fetchPushPublicKeyApi();
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
+  }
+  await subscribePushApi(sub.toJSON());
+}
+
+/** Quita la suscripción de este navegador (los demás dispositivos siguen recibiendo). */
+export async function disablePush(): Promise<void> {
+  const reg = await navigator.serviceWorker.getRegistration("/");
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub) return;
+  await unsubscribePushApi(sub.endpoint).catch(() => undefined);
+  await sub.unsubscribe();
 }
 
 /**
- * Guarda el ID de una alerta para que nunca más se vuelva a emitir en este dispositivo.
+ * Al abrir el panel: si este navegador ya está suscrito, se vuelve a registrar en FyDry
+ * (el navegador puede renovar la suscripción, o la sesión puede ser de otra cuenta).
  */
-function saveDispatchedAlertId(id: string) {
-  inMemoryDispatchedIds.add(id);
-  if (typeof window === "undefined") return;
-  try {
-    const arr = Array.from(inMemoryDispatchedIds).slice(-200);
-    localStorage.setItem(SENT_ALERTS_STORAGE_KEY, JSON.stringify(arr));
-  } catch (err) {
-    console.warn("Error saving dispatched alert ID:", err);
-  }
-}
-
-/**
- * Registra el Service Worker de FyDry para notificaciones push en segundo plano.
- */
-export async function registerFyDryServiceWorker(): Promise<ServiceWorkerRegistration | null> {
-  if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
-    return null;
-  }
-
-  try {
-    const registration = await navigator.serviceWorker.register("/sw.js", {
-      scope: "/",
-    });
-    return registration;
-  } catch (err) {
-    console.warn("ServiceWorker registration failed:", err);
-    return null;
-  }
-}
-
-/**
- * Solicita permisos de notificación nativa al usuario y registra el Service Worker.
- */
-export async function requestSystemNotificationPermission(): Promise<boolean> {
-  if (typeof window === "undefined" || !("Notification" in window)) {
-    return false;
-  }
-
-  try {
-    await registerFyDryServiceWorker();
-
-    if (Notification.permission === "granted") {
-      return true;
-    }
-    if (Notification.permission !== "denied") {
-      const permission = await Notification.requestPermission();
-      return permission === "granted";
-    }
-  } catch (err) {
-    console.warn("Error requesting notification permission:", err);
-  }
-  return false;
-}
-
-/**
- * Dispara una notificación nativa del sistema operativo en PC o Celular con tag único anti-duplicado.
- */
-export function triggerSystemNotification(title: string, body: string, tag: string): boolean {
-  if (typeof window === "undefined" || !("Notification" in window)) {
-    return false;
-  }
-
-  if (Notification.permission !== "granted") {
-    return false;
-  }
-
-  try {
-    const notifTag = tag || `fydry-${title.replace(/\s+/g, "_")}`;
-
-    // Si hay un Service Worker registrado, usar showNotification para soporte con web cerrada y móvil
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.ready.then((registration) => {
-        registration.showNotification(title, {
-          body,
-          icon: "/logo_negro.png",
-          badge: "/logo_negro.png",
-          tag: notifTag,
-          vibrate: [200, 100, 200],
-        } as NotificationOptions);
-      });
-      return true;
-    }
-
-    // Fallback: Web Notification estándar para PC
-    new Notification(title, {
-      body,
-      icon: "/logo_negro.png",
-      tag: notifTag,
-    });
-    return true;
-  } catch (err) {
-    console.warn("Error sending native notification:", err);
-    return false;
-  }
-}
-
-/**
- * Procesa la lista de alertas y envía notificación nativa ÚNICAMENTE a las nuevas
- * que no hayan sido emitidas previamente en este dispositivo.
- */
-export function dispatchNativeAlerts(notifications: NotificationItem[]) {
-  if (typeof window === "undefined" || !("Notification" in window) || Notification.permission !== "granted") {
-    return;
-  }
-
-  const dispatchedIds = getDispatchedAlertIds();
-  const unreadAlerts = notifications.filter((n) => !n.isRead && !n.isProcessed);
-
-  unreadAlerts.forEach((item) => {
-    // Si ya fue despachada anteriormente, no volver a disparar
-    if (!dispatchedIds.has(item.id)) {
-      // Bloquear inmediatamente en memoria antes del dispatch
-      saveDispatchedAlertId(item.id);
-      triggerSystemNotification(item.title, item.message, item.id);
-    }
-  });
+export async function syncPushSubscription(): Promise<void> {
+  if ((await getPushState()) !== "on") return;
+  const reg = await navigator.serviceWorker.getRegistration("/");
+  const sub = await reg?.pushManager.getSubscription();
+  if (sub) await subscribePushApi(sub.toJSON());
 }

@@ -24,10 +24,7 @@ import {
   deleteNotificationApi,
   clearNotificationsApi,
 } from "@/lib/api";
-import {
-  requestSystemNotificationPermission,
-  dispatchNativeAlerts,
-} from "@/lib/pushNotifications";
+import { enablePush, getPushState, PushState } from "@/lib/pushNotifications";
 
 interface NotificationBellProps {
   onOpenDraft: (item: NotificationItem) => void;
@@ -44,6 +41,9 @@ export default function NotificationBell({
   const [isOpen, setIsOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
+  // Push en este dispositivo: el botón "Activar" solo se muestra mientras no esté activo
+  const [pushState, setPushState] = useState<PushState>("unsupported");
+  const [pushError, setPushError] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const notifications = externalNotifications || internalNotifications;
@@ -57,7 +57,6 @@ export default function NotificationBell({
     const alerts = await checkFinancialAlertsApi();
     const activeAlerts = alerts.filter((n) => !n.isProcessed);
     setInternalNotifications(activeAlerts);
-    dispatchNativeAlerts(activeAlerts);
   };
 
   useEffect(() => {
@@ -120,10 +119,13 @@ export default function NotificationBell({
   };
 
   const handleEnableSystemNotifications = async () => {
-    const granted = await requestSystemNotificationPermission();
-    if (granted) {
-      dispatchNativeAlerts(notifications);
+    setPushError("");
+    try {
+      await enablePush();
+    } catch (err) {
+      setPushError(err instanceof Error ? err.message : "No se pudieron activar las notificaciones.");
     }
+    setPushState(await getPushState());
   };
 
   const isCriticalAlert = (item: NotificationItem) => {
@@ -183,8 +185,10 @@ export default function NotificationBell({
       <button
         type="button"
         onClick={() => {
+          if (!isOpen) getPushState().then(setPushState).catch(() => setPushState("unsupported"));
           setIsOpen(!isOpen);
           setConfirmClear(false);
+          setPushError("");
         }}
         className="relative p-2.5 rounded-2xl bg-zinc-100/80 hover:bg-zinc-200/80 text-zinc-700 hover:text-zinc-950 transition-all cursor-pointer border border-zinc-200/60 flex items-center justify-center"
         title="Notificaciones y alertas financieras"
@@ -218,7 +222,7 @@ export default function NotificationBell({
                 </h3>
               </div>
 
-              {typeof window !== "undefined" && "Notification" in window && Notification.permission !== "granted" && (
+              {pushState !== "on" && pushState !== "unsupported" && (
                 <button
                   type="button"
                   onClick={handleEnableSystemNotifications}
@@ -228,6 +232,10 @@ export default function NotificationBell({
                 </button>
               )}
             </div>
+
+            {pushError && (
+              <p role="alert" className="px-4 py-2 border-b border-zinc-100 text-[11px] text-red-600">{pushError}</p>
+            )}
 
             {/* Borrar todas (con confirmación en línea) */}
             {notifications.length > 0 && (

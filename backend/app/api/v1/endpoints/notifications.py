@@ -5,8 +5,6 @@ from datetime import date, datetime, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
-from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -17,6 +15,7 @@ from app.services import email_transactions as email_tx
 from app.services import gmail
 from app.services.categories import ensure_categories
 from app.services.ledger import money, budget_period, LIABILITY_TYPES
+from app.services.notify import add_once as _add_once, send_pending_push
 from app.schemas.financial import (
     NotificationResponse,
     EmailIntegrationResponse,
@@ -63,15 +62,6 @@ def _get_notification(db: Session, user_id: str, notif_id: str) -> PendingNotifi
         raise HTTPException(status_code=404, detail="Notificación no encontrada.")
     return notif
 
-
-def _add_once(db: Session, **values) -> bool:
-    """Crea la notificación solo si esa clave no existe aún para el usuario, aunque otro dispositivo
-    la esté creando en el mismo instante (el índice único decide). True si se creó."""
-    insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
-    stmt = insert(PendingNotification).values(**values).on_conflict_do_nothing(
-        index_elements=["user_id", "email_message_id"]
-    )
-    return db.execute(stmt).rowcount == 1
 
 
 # ==========================================
@@ -291,6 +281,7 @@ def scan_emails_now(
         # Solo se avanza la ventana cuando no quedan correos por revisar
         integration.last_synced_at = datetime.utcnow()
     db.commit()
+    send_pending_push(db, current_user)
 
     if not messages:
         message = "No hay alertas bancarias nuevas en tu correo."
@@ -431,4 +422,5 @@ def check_financial_alerts(
                  "budget", {"budget_id": b.id, "category": b.category, "spent": float(spent), "allocated": float(allocated)})
 
     db.commit()
+    send_pending_push(db, current_user)
     return _active_notifications(db, current_user.id)

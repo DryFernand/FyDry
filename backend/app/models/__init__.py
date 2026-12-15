@@ -15,6 +15,7 @@ from app.models.financial import (
 )
 from app.models.planning import RecurringTransaction, SavingsGoal, PlannerSnapshot
 from app.models.category import Category
+from app.models.push import PushSubscription
 
 __all__ = [
     "Base",
@@ -34,4 +35,5 @@ __all__ = [
     "SavingsGoal",
     "PlannerSnapshot",
     "Category",
+    "PushSubscription",
 ]

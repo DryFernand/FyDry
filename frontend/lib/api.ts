@@ -684,6 +684,27 @@ export async function deleteNotificationApi(id: string): Promise<void> {
   }
 }
 
+// ==========================================
+// PUSH NOTIFICATIONS API (Web Push)
+// ==========================================
+export async function fetchPushPublicKeyApi(): Promise<string> {
+  return (await send<{ public_key: string }>("/push/public-key")).public_key;
+}
+
+/** Registra la suscripción push de este dispositivo (lo que devuelve PushSubscription.toJSON()). */
+export async function subscribePushApi(subscription: PushSubscriptionJSON): Promise<void> {
+  await send("/push/subscribe", "POST", { endpoint: subscription.endpoint, keys: subscription.keys });
+}
+
+export async function unsubscribePushApi(endpoint: string): Promise<void> {
+  await send("/push/unsubscribe", "POST", { endpoint });
+}
+
+/** Envía una notificación de prueba a todos los dispositivos del usuario. */
+export async function sendTestPushApi(): Promise<number> {
+  return (await send<{ sent: number }>("/push/test", "POST")).sent;
+}
+
 /** Descarta todas las notificaciones activas. Lanza el error del servidor si falla. */
 export async function clearNotificationsApi(): Promise<number> {
   return (await send<{ cleared: number }>("/notifications/clear", "POST")).cleared;

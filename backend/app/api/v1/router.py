@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import health, auth, onboarding, financial, notifications, planning, categories
+from app.api.v1.endpoints import health, auth, onboarding, financial, notifications, planning, categories, push, cron
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["Health"])
@@ -9,3 +9,5 @@ api_router.include_router(financial.router, tags=["Financial Core (Accounts, Exp
 api_router.include_router(notifications.router, tags=["Email Sync & Intelligent Notifications"])
 api_router.include_router(planning.router, tags=["Planning (Recurring, Goals, Insights)"])
 api_router.include_router(categories.router, tags=["Categories"])
+api_router.include_router(push.router, tags=["Push Notifications"])
+api_router.include_router(cron.router, tags=["Cron"])

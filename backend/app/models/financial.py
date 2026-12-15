@@ -154,5 +154,7 @@ class PendingNotification(Base, TimestampMixin):
     is_processed = Column(Boolean, default=False, nullable=False)
     is_dismissed = Column(Boolean, default=False, nullable=False)
     email_message_id = Column(String(255), nullable=True, index=True)
+    # Cuándo se envió por push (una sola vez para todos los dispositivos del usuario); NULL = pendiente
+    pushed_at = Column(DateTime, nullable=True)
 
     user = relationship("User", backref="notifications")

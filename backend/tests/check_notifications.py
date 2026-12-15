@@ -17,7 +17,7 @@ from app.core.database import SessionLocal  # noqa: E402
 from app.core.security import create_access_token  # noqa: E402
 from app.models import User  # noqa: E402
 from app.models.financial import PendingNotification  # noqa: E402
-from app.api.v1.endpoints.notifications import _add_once  # noqa: E402
+from app.services.notify import add_once as _add_once  # noqa: E402
 
 API = "/api/v1"
 TODAY = date.today()

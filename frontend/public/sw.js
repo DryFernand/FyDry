@@ -34,22 +34,22 @@ self.addEventListener("push", (event) => {
       badge: data.badge || "/logo_negro.png",
       vibrate: [200, 100, 200],
       tag: data.tag || `fydry-alert-${Date.now()}`,
-      data: { url: "/" },
+      data: { url: data.url || "/dashboard" },
     })
   );
 });
 
-// Al tocar la notificación, enfocar la app o abrirla
+// Al tocar la notificación: si FyDry ya está abierta se enfoca esa pestaña; si no, se abre el panel
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
-  const urlToOpen = new URL("/", self.location.origin).href;
+  const urlToOpen = new URL((event.notification.data && event.notification.data.url) || "/dashboard", self.location.origin).href;
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
       for (let i = 0; i < windowClients.length; i++) {
         const client = windowClients[i];
-        if (client.url === urlToOpen && "focus" in client) {
+        if (client.url.startsWith(self.location.origin) && "focus" in client) {
           return client.focus();
         }
       }

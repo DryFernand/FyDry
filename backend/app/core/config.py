@@ -75,6 +75,14 @@ class Settings(BaseSettings):
     AI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/openai"
     AI_MODEL: str = "gemini-3.6-flash"
 
+    # Notificaciones push (Web Push con claves VAPID). La pública también la usa el navegador para suscribirse.
+    VAPID_PUBLIC_KEY: str = ""
+    VAPID_PRIVATE_KEY: str = ""
+    VAPID_SUBJECT: str = "mailto:soporte@fydry.app"
+
+    # Vercel Cron envía "Authorization: Bearer <CRON_SECRET>" a la revisión diaria
+    CRON_SECRET: str = ""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

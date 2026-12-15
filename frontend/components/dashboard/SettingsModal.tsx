@@ -33,12 +33,14 @@ import {
   fetchEmailSyncStatusApi,
   disconnectEmailSyncApi,
   scanEmailsNowApi,
+  sendTestPushApi,
 } from "@/lib/api";
 import { EmailIntegrationData } from "./types";
 import { useLanguage } from "@/context/LanguageContext";
 import ConfirmDialog, { useEscapeKey } from "./ConfirmDialog";
 import CategoriesSettings from "./CategoriesSettings";
 import { redirectToGmailConnect } from "@/lib/oauth";
+import { disablePush, enablePush, getPushState, PushState } from "@/lib/pushNotifications";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -98,7 +100,9 @@ export default function SettingsModal({
   const [budgetResetDay, setBudgetResetDay] = useState<number>(1);
 
   // Notifications State
-  const [browserNotifications, setBrowserNotifications] = useState(false);
+  // Push en este dispositivo (el servidor envía a todos los dispositivos suscritos)
+  const [pushState, setPushState] = useState<PushState>("unsupported");
+  const [isPushBusy, setIsPushBusy] = useState(false);
   const [emailAlerts, setEmailAlerts] = useState(true);
   const [budgetWarnings, setBudgetWarnings] = useState(true);
   const [weeklyDigest, setWeeklyDigest] = useState(true);
@@ -151,6 +155,7 @@ export default function SettingsModal({
       });
 
       fetchEmailSyncStatusApi().then(setEmailSyncData);
+      getPushState().then(setPushState).catch(() => setPushState("unsupported"));
     }
   }, [isOpen, setLanguage]);
 
@@ -445,19 +450,37 @@ export default function SettingsModal({
     }
   };
 
-  const handleRequestBrowserPermission = async () => {
-    if ("Notification" in window) {
-      const perm = await Notification.requestPermission();
-      if (perm === "granted") {
-        setBrowserNotifications(true);
-        setNotificationMsg(language === "es" ? "¡Permiso de notificaciones concedido!" : "Notification permission granted!");
-      } else {
-        setBrowserNotifications(false);
-        setNotificationMsg(language === "es" ? "Permiso denegado por el navegador." : "Permission denied by browser.");
-      }
-      setTimeout(() => setNotificationMsg(""), 3000);
+  /** Ejecuta una acción de push y muestra su resultado (o el error) en el aviso de la pestaña. */
+  const runPushAction = async (action: () => Promise<string>) => {
+    setIsPushBusy(true);
+    try {
+      setNotificationMsg(await action());
+    } catch (err) {
+      setNotificationMsg(err instanceof Error ? err.message : "No se pudo completar la acción.");
+    } finally {
+      setPushState(await getPushState().catch(() => "unsupported" as PushState));
+      setIsPushBusy(false);
+      setTimeout(() => setNotificationMsg(""), 6000);
     }
   };
+
+  const handleEnablePush = () =>
+    runPushAction(async () => {
+      await enablePush();
+      return "Notificaciones push activadas en este dispositivo.";
+    });
+
+  const handleTestPush = () =>
+    runPushAction(async () => {
+      const sent = await sendTestPushApi();
+      return sent > 0 ? `Enviamos una prueba a ${sent} dispositivo(s). Debería llegarte en unos segundos.` : "No se pudo entregar la prueba.";
+    });
+
+  const handleDisablePush = () =>
+    runPushAction(async () => {
+      await disablePush();
+      return "Notificaciones push desactivadas en este dispositivo.";
+    });
 
   const handleSendSupport = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1231,22 +1254,63 @@ export default function SettingsModal({
                   </div>
                 )}
 
-                <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex items-center justify-between">
-                  <div>
-                    <h4 className="text-xs font-bold text-zinc-900">
-                      {t.settings.notifications.browserPush}
-                    </h4>
-                    <p className="text-[11px] text-zinc-500">
-                      {t.settings.notifications.browserDesc}
-                    </p>
+                <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h4 className="text-xs font-bold text-zinc-900">Notificaciones push en este dispositivo</h4>
+                      <p className="text-[11px] text-zinc-500">
+                        Te llegan aunque FyDry esté cerrada: corte y pago de tarjetas, presupuestos al 80%, cobros
+                        recurrentes, movimientos de tu Gmail y el resumen de los lunes. Actívalo en cada teléfono o PC.
+                      </p>
+                    </div>
+                    {pushState === "on" ? (
+                      <span className="shrink-0 px-2 py-0.5 rounded-full bg-green-50 border border-green-200 text-green-700 text-[10px] font-semibold">
+                        {t.settings.notifications.activeStatus}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleEnablePush}
+                        disabled={isPushBusy || pushState === "unsupported"}
+                        className="shrink-0 py-1.5 px-3 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 cursor-pointer disabled:opacity-50"
+                      >
+                        {isPushBusy ? "Activando..." : "Activar"}
+                      </button>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleRequestBrowserPermission}
-                    className="py-1.5 px-3 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 cursor-pointer"
-                  >
-                    {browserNotifications ? t.settings.notifications.activeStatus : t.settings.notifications.requestBtn}
-                  </button>
+                  {pushState === "needs-install" && (
+                    <p className="text-[11px] text-amber-700">
+                      En iPhone: abre FyDry en Safari → Compartir → «Agregar a inicio», y actívalo desde ese ícono.
+                    </p>
+                  )}
+                  {pushState === "denied" && (
+                    <p className="text-[11px] text-amber-700">
+                      Bloqueaste las notificaciones de FyDry en este navegador. Permítelas en su configuración y vuelve aquí.
+                    </p>
+                  )}
+                  {pushState === "unsupported" && (
+                    <p className="text-[11px] text-zinc-500">Este navegador no admite notificaciones push.</p>
+                  )}
+                  {pushState === "on" && (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={handleTestPush}
+                        disabled={isPushBusy}
+                        className="py-1.5 px-3 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-800 hover:bg-zinc-100 cursor-pointer disabled:opacity-50"
+                      >
+                        Enviar prueba
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDisablePush}
+                        disabled={isPushBusy}
+                        className="py-1.5 px-3 rounded-xl text-xs font-semibold text-rose-600 hover:text-rose-800 cursor-pointer disabled:opacity-50"
+                      >
+                        Desactivar aquí
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-3 pt-2">
