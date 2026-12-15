@@ -70,6 +70,11 @@ class Settings(BaseSettings):
     GITHUB_CLIENT_ID: str = ""
     GITHUB_CLIENT_SECRET: str = ""
 
+    # IA para leer alertas bancarias del correo (API compatible con OpenAI; por defecto Gemini)
+    AI_API_KEY: str = ""
+    AI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    AI_MODEL: str = "gemini-3.6-flash"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

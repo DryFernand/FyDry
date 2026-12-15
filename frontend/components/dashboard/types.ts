@@ -150,4 +150,6 @@ export interface EmailIntegrationData {
   email: string;
   isActive: boolean;
   lastSyncedAt?: string;
+  /** Último error al leer el correo (ej. permiso retirado en Google) */
+  lastError?: string;
 }

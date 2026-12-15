@@ -63,6 +63,38 @@ export function redirectToGoogleOAuth() {
   window.location.href = `${rootUrl}?${qs.toString()}`;
 }
 
+/** Marca en `state` que el regreso de Google es para conectar Gmail (no para iniciar sesión). */
+export const GMAIL_STATE = "gmail";
+
+/**
+ * Pide a Google permiso de SOLO LECTURA de Gmail para leer las alertas bancarias.
+ * Usa la misma URL de retorno que el login (ya registrada en Google); `state` lleva la intención
+ * y, si hace falta, el origen al que volver: "gmail" o "gmail|https://origen".
+ */
+export function redirectToGmailConnect() {
+  if (typeof window === "undefined") return;
+
+  const redirectUri = getGoogleRedirectUri();
+  let state = GMAIL_STATE;
+  try {
+    if (window.location.origin !== new URL(redirectUri).origin) state = `${GMAIL_STATE}|${window.location.origin}`;
+  } catch {
+    // URL inválida: se vuelve al origen de la URL de retorno
+  }
+
+  const qs = new URLSearchParams({
+    redirect_uri: redirectUri,
+    client_id: GOOGLE_CLIENT_ID,
+    access_type: "offline",
+    response_type: "code",
+    prompt: "consent",
+    include_granted_scopes: "false",
+    scope: "https://www.googleapis.com/auth/gmail.readonly",
+    state,
+  });
+  window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?${qs.toString()}`;
+}
+
 export function redirectToGitHubOAuth() {
   if (typeof window === "undefined") return;
 

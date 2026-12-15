@@ -296,10 +296,13 @@ class EmailIntegrationResponse(ORMModel):
     email: str
     is_active: bool
     last_synced_at: Optional[datetime] = None
+    last_error: Optional[str] = None
 
 
 class EmailSyncConnectRequest(BaseModel):
-    email: str = Field(..., max_length=255)
+    """Código de autorización de Google (permiso de solo lectura de Gmail) y la URL de retorno usada."""
+    code: str = Field(..., min_length=10, max_length=2048)
+    redirect_uri: str = Field(..., max_length=500)
 
 
 class NotificationResponse(BaseModel):
@@ -323,3 +326,5 @@ class EmailScanResult(BaseModel):
     scanned_count: int
     new_found: int
     message: str
+    # Correos bancarios que quedaron por revisar en este escaneo (se procesan por tandas)
+    remaining: int = 0

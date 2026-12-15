@@ -144,9 +144,8 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
     if (settingsData?.budget_reset_day !== undefined && settingsData.budget_reset_day !== null) {
       setBudgetResetDay(settingsData.budget_reset_day);
     }
-    if (accData.length > 0 && !selectedAccountId) {
-      setSelectedAccountId(accData[0].name);
-    }
+    // Funcional: no pisa la cuenta que ya eligió un borrador abierto antes de que cargaran los datos
+    if (accData.length > 0) setSelectedAccountId((prev) => prev || accData[0].name);
   };
 
   useEffect(() => {
@@ -170,6 +169,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
       if (initialDraft.date) {
         setExpenseDate(initialDraft.date.split("T")[0]);
       }
+      if (initialDraft.from_account_name) setSelectedAccountId(initialDraft.from_account_name);
       setFormError(null);
       setIsModalOpen(true);
     }

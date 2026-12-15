@@ -93,6 +93,7 @@ interface IncomesViewProps {
     description?: string;
     category?: string;
     from_account_name?: string;
+    to_account_name?: string;
     date?: string;
     notifId?: string;
   } | null;
@@ -137,9 +138,8 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
     if (settingsData?.budget_reset_day !== undefined && settingsData.budget_reset_day !== null) {
       setBudgetResetDay(settingsData.budget_reset_day);
     }
-    if (accData.length > 0 && !selectedAccountId) {
-      setSelectedAccountId((accData.find((a) => !isLiability(a)) || accData[0]).name);
-    }
+    // Funcional: no pisa la cuenta que ya eligió un borrador abierto antes de que cargaran los datos
+    if (accData.length > 0) setSelectedAccountId((prev) => prev || (accData.find((a) => !isLiability(a)) || accData[0]).name);
   };
 
   useEffect(() => {
@@ -163,6 +163,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
       if (initialDraft.date) {
         setIncomeDate(initialDraft.date.split("T")[0]);
       }
+      if (initialDraft.to_account_name) setSelectedAccountId(initialDraft.to_account_name);
       setIsModalOpen(true);
     }
   }, [initialDraft]);

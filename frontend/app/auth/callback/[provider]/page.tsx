@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { apiGoogleAuth, apiGitHubAuth } from "@/lib/auth";
+import { connectEmailSyncApi } from "@/lib/api";
+import { GMAIL_STATE } from "@/lib/oauth";
 
 interface CallbackProps {
   params: Promise<{
@@ -36,11 +38,14 @@ export default function AuthCallbackPage({ params }: CallbackProps) {
   const searchParams = useSearchParams();
   const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
   const [errorMsg, setErrorMsg] = useState("");
+  // Regreso de "Conectar Gmail" (state "gmail" o "gmail|origen"; reenviado entre orígenes como intent=gmail)
+  const rawState = searchParams.get("state");
+  const isGmail = provider === "google" && (rawState?.startsWith(GMAIL_STATE) || searchParams.get("intent") === GMAIL_STATE);
 
   useEffect(() => {
     const code = searchParams.get("code");
     const error = searchParams.get("error");
-    const stateOrigin = searchParams.get("state");
+    const stateOrigin = isGmail ? rawState?.split("|")[1] ?? null : rawState;
 
     if (
       stateOrigin &&
@@ -52,6 +57,7 @@ export default function AuthCallbackPage({ params }: CallbackProps) {
       const forwardParams = new URLSearchParams();
       if (code) forwardParams.set("code", code);
       if (error) forwardParams.set("error", error);
+      if (isGmail) forwardParams.set("intent", GMAIL_STATE);
       forwardParams.set(
         "redirect_uri",
         `${window.location.origin}/auth/callback/${provider}`
@@ -84,7 +90,13 @@ export default function AuthCallbackPage({ params }: CallbackProps) {
             ? paramRedirectUri
             : `${currentOrigin}/auth/callback/${provider}`;
 
-        if (provider === "google") {
+        if (isGmail) {
+          // Ya hay sesión: solo se guarda el permiso de lectura de Gmail
+          await connectEmailSyncApi(code as string, effectiveRedirectUri);
+          setStatus("success");
+          setTimeout(() => router.push("/dashboard?gmail=connected"), 1000);
+          return;
+        } else if (provider === "google") {
           res = await apiGoogleAuth(code as string, effectiveRedirectUri);
         } else if (provider === "github") {
           res = await apiGitHubAuth(code as string);
@@ -121,7 +133,7 @@ export default function AuthCallbackPage({ params }: CallbackProps) {
     }
 
     completeOAuth();
-  }, [provider, searchParams, router]);
+  }, [provider, searchParams, router, isGmail, rawState]);
 
   return (
     <div className="min-h-screen bg-zinc-50 flex items-center justify-center p-4">
@@ -140,7 +152,7 @@ export default function AuthCallbackPage({ params }: CallbackProps) {
           <div className="space-y-3">
             <Loader2 className="w-8 h-8 animate-spin text-zinc-900 mx-auto" />
             <h2 className="text-lg font-bold text-zinc-950">
-              Autenticando con {provider === "google" ? "Google" : "GitHub"}...
+              {isGmail ? "Conectando tu Gmail..." : `Autenticando con ${provider === "google" ? "Google" : "GitHub"}...`}
             </h2>
             <p className="text-xs text-zinc-500">
               Estamos validando tus credenciales de forma segura.
@@ -153,9 +165,9 @@ export default function AuthCallbackPage({ params }: CallbackProps) {
             <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-6 h-6" />
             </div>
-            <h2 className="text-lg font-bold text-zinc-950">¡Acceso concedido!</h2>
+            <h2 className="text-lg font-bold text-zinc-950">{isGmail ? "¡Gmail conectado!" : "¡Acceso concedido!"}</h2>
             <p className="text-xs text-zinc-500">
-              Redirigiendo a tu panel de FyDry...
+              {isGmail ? "Ya puedes leer tus alertas bancarias. Volviendo a tu panel..." : "Redirigiendo a tu panel de FyDry..."}
             </p>
           </div>
         )}
@@ -165,15 +177,15 @@ export default function AuthCallbackPage({ params }: CallbackProps) {
             <div className="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
               <AlertCircle className="w-6 h-6" />
             </div>
-            <h2 className="text-lg font-bold text-zinc-950">Error de Autenticación</h2>
+            <h2 className="text-lg font-bold text-zinc-950">{isGmail ? "No se pudo conectar Gmail" : "Error de Autenticación"}</h2>
             <p className="text-xs text-red-600">{errorMsg}</p>
             <div className="pt-3">
               <button
                 type="button"
-                onClick={() => router.push("/login")}
+                onClick={() => router.push(isGmail ? "/dashboard" : "/login")}
                 className="w-full py-2.5 px-4 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition-colors"
               >
-                Volver al Login
+                {isGmail ? "Volver al panel" : "Volver al Login"}
               </button>
             </div>
           </div>

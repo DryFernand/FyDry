@@ -36,11 +36,14 @@ import CalculatorView from "./views/CalculatorView";
 import SettingsModal from "./SettingsModal";
 import NotificationBell from "./NotificationBell";
 import QuickTransactionModal from "./QuickTransactionModal";
-import { apiRequest, checkFinancialAlertsApi, postDueRecurringApi } from "@/lib/api";
+import { apiRequest, checkFinancialAlertsApi, fetchEmailSyncStatusApi, postDueRecurringApi, scanEmailsNowApi } from "@/lib/api";
 import { useLanguage } from "@/context/LanguageContext";
 import { dispatchNativeAlerts } from "@/lib/pushNotifications";
 import AiAssistantChat from "@/components/ai/AiAssistantChat";
 import CamilaGuidedTour from "@/components/ai/CamilaGuidedTour";
+
+const GMAIL_AUTOSCAN_KEY = "fydry_gmail_autoscan_at";
+const GMAIL_AUTOSCAN_EVERY_MS = 6 * 60 * 60 * 1000;
 
 export default function DashboardLayout() {
   const router = useRouter();
@@ -150,6 +153,27 @@ export default function DashboardLayout() {
       .catch((err) => console.warn("No se pudieron asentar recurrentes:", err));
   }, []);
 
+  // Alertas bancarias de Gmail: escaneo en segundo plano al abrir el panel (como mucho cada 6 h) y justo al conectar
+  useEffect(() => {
+    const justConnected = new URLSearchParams(window.location.search).get("gmail") === "connected";
+    if (justConnected) window.history.replaceState(null, "", window.location.pathname);
+    const last = Number(localStorage.getItem(GMAIL_AUTOSCAN_KEY) || 0);
+    if (!justConnected && Date.now() - last < GMAIL_AUTOSCAN_EVERY_MS) return;
+    localStorage.setItem(GMAIL_AUTOSCAN_KEY, String(Date.now()));
+
+    (async () => {
+      if (!(await fetchEmailSyncStatusApi())) return;
+      let found = 0;
+      // Se lee por tandas: unas pocas seguidas para ponerse al día (sobre todo al conectar)
+      for (let i = 0; i < 3; i++) {
+        const res = await scanEmailsNowApi();
+        found += res.newFound;
+        if (!res.ok || !res.remaining) break;
+      }
+      if (found > 0) window.dispatchEvent(new Event("fydry_storage_updated"));
+    })().catch((err) => console.warn("No se pudo revisar el correo:", err));
+  }, []);
+
   const clearAllSessionStorage = () => {
     if (typeof window === "undefined") return;
     const keysToRemove = [
@@ -167,6 +191,7 @@ export default function DashboardLayout() {
       "fydry_sent_native_alert_ids",
       "fydry_ai_confirm_actions",
       "fydry_ai_chat_v1",
+      GMAIL_AUTOSCAN_KEY,
     ];
     keysToRemove.forEach((k) => localStorage.removeItem(k));
   };

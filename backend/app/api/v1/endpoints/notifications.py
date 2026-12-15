@@ -1,5 +1,6 @@
 import calendar
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,6 +11,9 @@ from app.core.database import get_db
 from app.api.deps import get_current_user
 from app.models.user import User
 from app.models.financial import Account, Budget, Expense, EmailIntegration, PendingNotification
+from app.services import email_transactions as email_tx
+from app.services import gmail
+from app.services.categories import ensure_categories
 from app.services.ledger import money, budget_period, LIABILITY_TYPES
 from app.schemas.financial import (
     NotificationResponse,
@@ -114,15 +118,24 @@ def delete_notification(
 
 
 # ==========================================
-# EMAIL SYNC INTEGRATION (lectura de Gmail: próximamente)
+# EMAIL SYNC: lee las alertas bancarias de Gmail y crea borradores para confirmar
 # ==========================================
+# Correos procesados por escaneo: cada uno pasa por la IA y la función serverless tiene poco tiempo
+SCAN_BATCH = 8
+FIRST_SCAN_DAYS = 30
+
+
+def _get_integration(db: Session, user_id: str) -> Optional[EmailIntegration]:
+    return db.query(EmailIntegration).filter(EmailIntegration.user_id == user_id).first()
+
+
 @router.get("/email-sync/status", response_model=Optional[EmailIntegrationResponse])
 def get_email_sync_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get the current email sync integration status."""
-    return db.query(EmailIntegration).filter(EmailIntegration.user_id == current_user.id).first()
+    return _get_integration(db, current_user.id)
 
 
 @router.post("/email-sync/connect", response_model=EmailIntegrationResponse)
@@ -131,14 +144,24 @@ def connect_email_sync(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Registra el correo a sincronizar. No se almacenan tokens de Google hasta que la lectura real esté disponible."""
-    integration = db.query(EmailIntegration).filter(EmailIntegration.user_id == current_user.id).first()
+    """Canjea el código de Google por un permiso de solo lectura de Gmail y lo guarda cifrado."""
+    try:
+        refresh = gmail.exchange_code(req.code, req.redirect_uri)
+        address = gmail.profile_email(gmail.access_token(refresh))
+    except gmail.GmailError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    integration = _get_integration(db, current_user.id)
     if not integration:
         integration = EmailIntegration(user_id=current_user.id, provider="google")
         db.add(integration)
-    integration.email = req.email.strip().lower()
+    elif integration.refresh_token and integration.email.lower() != address.lower():
+        # Cambió de cuenta: el escaneo empieza de cero para la nueva
+        integration.last_synced_at = None
+    integration.email = address.lower()
+    integration.refresh_token = gmail.encrypt_token(refresh)
     integration.is_active = True
-
+    integration.last_error = None
     db.commit()
     db.refresh(integration)
     return integration
@@ -149,25 +172,113 @@ def disconnect_email_sync(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Disconnect Gmail integration."""
-    integration = db.query(EmailIntegration).filter(EmailIntegration.user_id == current_user.id).first()
+    """Retira el permiso en Google y borra la conexión."""
+    integration = _get_integration(db, current_user.id)
     if integration:
+        if integration.refresh_token:
+            try:
+                gmail.revoke(gmail.decrypt_token(integration.refresh_token))
+            except gmail.GmailError:
+                pass  # token ilegible: igual se borra
         db.delete(integration)
         db.commit()
 
     return {"status": "success", "message": "Integración de correo desvinculada exitosamente."}
 
 
+def _seen_ids(db: Session, user_id: str, ids: List[str]) -> set:
+    if not ids:
+        return set()
+    rows = db.query(PendingNotification.email_message_id).filter(
+        PendingNotification.user_id == user_id, PendingNotification.email_message_id.in_(ids)
+    ).all()
+    return {r[0] for r in rows}
+
+
 @router.post("/email-sync/scan-now", response_model=EmailScanResult)
 def scan_emails_now(
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """La lectura automática de correos bancarios aún no está disponible; no se generan datos de ejemplo."""
-    return EmailScanResult(
-        scanned_count=0,
-        new_found=0,
-        message="La lectura automática de correos bancarios estará disponible próximamente.",
-    )
+    """Busca alertas bancarias nuevas en Gmail y crea un borrador por cada movimiento. Nunca registra nada solo."""
+    integration = _get_integration(db, current_user.id)
+    if not integration or not integration.refresh_token:
+        raise HTTPException(status_code=400, detail="Conecta tu Gmail en Configuración para leer tus alertas bancarias.")
+
+    try:
+        token = gmail.access_token(gmail.decrypt_token(integration.refresh_token))
+        since = (integration.last_synced_at.date() - timedelta(days=2)) if integration.last_synced_at \
+            else date.today() - timedelta(days=FIRST_SCAN_DAYS)
+        ids = gmail.list_message_ids(token, gmail.bank_query(since))
+        seen = _seen_ids(db, current_user.id, ids)
+        new_ids = [i for i in ids if i not in seen]
+        batch = new_ids[:SCAN_BATCH]
+        messages = [gmail.get_message(token, i) for i in batch]
+
+        cats = ensure_categories(db, current_user.id)
+        expense_cats = [c.name for c in cats if c.kind == "expense"]
+        income_cats = [c.name for c in cats if c.kind == "income"]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            parsed = list(pool.map(lambda m: _safe_extract(m, expense_cats, income_cats), messages))
+        if messages and all(isinstance(p, gmail.GmailError) for p in parsed):
+            raise parsed[0]
+    except gmail.GmailError as e:
+        integration.last_error = str(e)[:500]
+        db.commit()
+        raise HTTPException(status_code=400, detail=str(e))
+
+    accounts = db.query(Account).filter(Account.user_id == current_user.id).all()
+    found = 0
+    for message, tx in zip(messages, parsed):
+        if isinstance(tx, gmail.GmailError):
+            continue  # se reintenta en el próximo escaneo
+        if tx is None:
+            # Correo del banco sin movimiento (publicidad, estado de cuenta...): se marca como visto
+            db.add(PendingNotification(
+                user_id=current_user.id, title="Correo bancario sin movimiento", message=message["subject"][:1000] or "-",
+                source="gmail", target_type="expense", draft_data="{}", is_read=True, is_dismissed=True,
+                email_message_id=message["id"],
+            ))
+            continue
+        bank = gmail.bank_for_sender(message["sender"])
+        account = email_tx.match_account(accounts, tx, bank)
+        title, text = email_tx.notification_text(tx, bank, account)
+        account_key = "from_account_name" if tx["type"] == "expense" else "to_account_name"
+        draft = {
+            "amount": tx["amount"], "description": tx["merchant"], "category": tx["category"],
+            "date": tx["date"], "currency": tx["currency"], account_key: account.name if account else None,
+        }
+        db.add(PendingNotification(
+            user_id=current_user.id, title=title, message=text, source="gmail", target_type=tx["type"],
+            draft_data=json.dumps({k: v for k, v in draft.items() if v is not None}, ensure_ascii=False),
+            email_message_id=message["id"],
+        ))
+        found += 1
+
+    remaining = len(new_ids) - len(batch)
+    integration.last_error = None
+    if remaining == 0:
+        # Solo se avanza la ventana cuando no quedan correos por revisar
+        integration.last_synced_at = datetime.utcnow()
+    db.commit()
+
+    if not messages:
+        message = "No hay alertas bancarias nuevas en tu correo."
+    elif found:
+        message = f"Encontramos {found} movimiento(s) nuevo(s). Revísalos en tus notificaciones."
+    else:
+        message = "Revisamos tus correos bancarios nuevos: ninguno era un movimiento de dinero."
+    if remaining:
+        message += f" Quedan {remaining} correo(s) por revisar: escanea de nuevo."
+    return EmailScanResult(scanned_count=len(messages), new_found=found, message=message, remaining=remaining)
+
+
+def _safe_extract(message: dict, expense_cats: List[str], income_cats: List[str]):
+    """El error de un correo no detiene los demás: se devuelve en vez de lanzarse."""
+    try:
+        return email_tx.extract_transaction(message, expense_cats, income_cats)
+    except gmail.GmailError as e:
+        return e
 
 
 # ==========================================

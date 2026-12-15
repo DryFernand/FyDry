@@ -31,7 +31,6 @@ import {
   updateUserSettingsApi,
   resetUserDataApi,
   fetchEmailSyncStatusApi,
-  connectEmailSyncApi,
   disconnectEmailSyncApi,
   scanEmailsNowApi,
 } from "@/lib/api";
@@ -39,6 +38,7 @@ import { EmailIntegrationData } from "./types";
 import { useLanguage } from "@/context/LanguageContext";
 import ConfirmDialog, { useEscapeKey } from "./ConfirmDialog";
 import CategoriesSettings from "./CategoriesSettings";
+import { redirectToGmailConnect } from "@/lib/oauth";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -122,7 +122,6 @@ export default function SettingsModal({
 
   // Email Sync (Google Gmail) State
   const [emailSyncData, setEmailSyncData] = useState<EmailIntegrationData | null>(null);
-  const [syncGmailEmail, setSyncGmailEmail] = useState(userEmail);
   const [isConnectingEmail, setIsConnectingEmail] = useState(false);
   const [isScanningEmails, setIsScanningEmails] = useState(false);
   const [scanFeedback, setScanFeedback] = useState("");
@@ -151,10 +150,7 @@ export default function SettingsModal({
         }
       });
 
-      fetchEmailSyncStatusApi().then((sync) => {
-        setEmailSyncData(sync);
-        if (sync?.email) setSyncGmailEmail(sync.email);
-      });
+      fetchEmailSyncStatusApi().then(setEmailSyncData);
     }
   }, [isOpen, setLanguage]);
 
@@ -205,15 +201,10 @@ export default function SettingsModal({
     setTimeout(() => setIsSavedProfile(false), 2000);
   };
 
-  const handleConnectGmail = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!syncGmailEmail) return;
+  // Lleva a Google a pedir permiso de solo lectura; al volver, /auth/callback guarda la conexión
+  const handleConnectGmail = () => {
     setIsConnectingEmail(true);
-    const sync = await connectEmailSyncApi(syncGmailEmail);
-    setEmailSyncData(sync);
-    setIsConnectingEmail(false);
-    setScanFeedback("Correo registrado. Te avisaremos cuando la lectura automática esté disponible.");
-    setTimeout(() => setScanFeedback(""), 4000);
+    redirectToGmailConnect();
   };
 
   const handleDisconnectGmail = () => setConfirmDisconnect(true);
@@ -231,10 +222,9 @@ export default function SettingsModal({
     const res = await scanEmailsNowApi();
     setIsScanningEmails(false);
     setScanFeedback(res.message);
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new Event("fydry_storage_updated"));
-    }
-    setTimeout(() => setScanFeedback(""), 5000);
+    // Estado actualizado (último escaneo o error) y campanita con los borradores nuevos
+    fetchEmailSyncStatusApi().then(setEmailSyncData);
+    window.dispatchEvent(new Event("fydry_storage_updated"));
   };
 
   const handleLanguageChange = async (newLang: "es" | "en") => {
@@ -672,17 +662,24 @@ export default function SettingsModal({
               <div className="space-y-4">
                 <div>
                   <h3 className="text-sm font-bold text-zinc-950">
-                    Automatización de Correos Bancarios (Google Gmail) · Próximamente
+                    Alertas bancarias desde tu Gmail
                   </h3>
                   <p className="text-xs text-zinc-500 mt-1">
-                    Pronto FyDry podrá leer las notificaciones de tu banco para crear borradores de gastos e ingresos. Puedes dejar tu correo registrado; todavía no se lee ningún correo.
+                    FyDry lee los correos que te envía tu banco (consumos, transferencias, depósitos) y prepara un borrador por cada movimiento. Nada se registra hasta que lo confirmes desde la campanita.
                   </p>
                 </div>
 
                 {scanFeedback && (
-                  <div className="p-3 rounded-2xl bg-zinc-50 border border-zinc-200 text-xs text-zinc-900 flex items-center gap-2">
+                  <div role="status" className="p-3 rounded-2xl bg-zinc-50 border border-zinc-200 text-xs text-zinc-900 flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>{scanFeedback}</span>
+                  </div>
+                )}
+
+                {emailSyncData?.lastError && !scanFeedback && (
+                  <div role="alert" className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{emailSyncData.lastError}</span>
                   </div>
                 )}
 
@@ -715,11 +712,11 @@ export default function SettingsModal({
                       </div>
 
                       <div className="pt-2 border-t border-zinc-200/60 flex items-center justify-between text-[11px] text-zinc-500">
-                        <span>Último escaneo:</span>
+                        <span>Último escaneo completo:</span>
                         <span className="font-semibold text-zinc-800">
                           {emailSyncData.lastSyncedAt
-                            ? new Date(emailSyncData.lastSyncedAt).toLocaleString()
-                            : "Reciente"}
+                            ? new Date(`${emailSyncData.lastSyncedAt.replace(/Z?$/, "Z")}`).toLocaleString()
+                            : "Todavía no"}
                         </span>
                       </div>
                     </div>
@@ -746,49 +743,38 @@ export default function SettingsModal({
                     </div>
                   </div>
                 ) : (
-                  <form onSubmit={handleConnectGmail} className="space-y-4">
+                  <div className="space-y-4">
                     <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80 space-y-2 text-xs text-zinc-600">
                       <div className="font-semibold text-zinc-900 flex items-center gap-1.5">
                         <Mail className="w-4 h-4 text-zinc-800" />
-                        <span>¿Cómo funciona la automatización?</span>
+                        <span>¿Qué puede ver FyDry?</span>
                       </div>
-                      <p className="text-[11px] text-zinc-500 leading-relaxed">
-                        FyDry busca correos de tus bancos (cargos con tarjeta, transferencias, abonos de sueldo) y extrae el monto y concepto para crear borradores en tu campanita de notificaciones. Nunca se asienta nada sin tu confirmación previa.
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                        Tu Cuenta de Google Gmail
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        value={syncGmailEmail}
-                        onChange={(e) => setSyncGmailEmail(e.target.value)}
-                        placeholder="ejemplo@gmail.com"
-                        className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs text-zinc-900 focus:outline-none focus:border-zinc-900"
-                      />
+                      <ul className="text-[11px] text-zinc-500 leading-relaxed list-disc pl-4 space-y-1">
+                        <li>Google te pedirá permiso de <strong>solo lectura</strong>: FyDry no puede enviar, borrar ni cambiar tus correos.</li>
+                        <li>Solo se buscan correos de remitentes bancarios (BHD, Popular, Banreservas, Qik y otros bancos dominicanos).</li>
+                        <li>Puedes desconectarlo cuando quieras: se retira el permiso en Google.</li>
+                      </ul>
                     </div>
 
                     <button
-                      type="submit"
+                      type="button"
+                      onClick={handleConnectGmail}
                       disabled={isConnectingEmail}
                       className="py-2.5 px-4 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
                     >
                       {isConnectingEmail ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Conectando con Google...</span>
+                          <span>Abriendo Google...</span>
                         </>
                       ) : (
                         <>
-                          <Sparkles className="w-3.5 h-3.5 text-zinc-400" />
-                          <span>Conectar Google Gmail & Activar Automatización</span>
+                          <Mail className="w-3.5 h-3.5" />
+                          <span>Conectar con Google</span>
                         </>
                       )}
                     </button>
-                  </form>
+                  </div>
                 )}
               </div>
             )}

@@ -177,6 +177,7 @@ const toEmailIntegration = (d: any): EmailIntegrationData => ({
   email: d.email,
   isActive: d.is_active,
   lastSyncedAt: d.last_synced_at,
+  lastError: d.last_error ?? undefined,
 });
 
 const toRecurring = (d: any): RecurringItem => ({
@@ -696,13 +697,9 @@ export async function fetchEmailSyncStatusApi(): Promise<EmailIntegrationData | 
   return null;
 }
 
-export async function connectEmailSyncApi(email: string): Promise<EmailIntegrationData | null> {
-  try {
-    return toEmailIntegration(await send("/email-sync/connect", "POST", { email }));
-  } catch (err) {
-    console.warn("Error connecting email sync:", err);
-  }
-  return null;
+/** Canjea el código de Google (permiso de solo lectura de Gmail). Lanza el error del servidor si falla. */
+export async function connectEmailSyncApi(code: string, redirectUri: string): Promise<EmailIntegrationData> {
+  return toEmailIntegration(await send("/email-sync/connect", "POST", { code, redirect_uri: redirectUri }));
 }
 
 export async function disconnectEmailSyncApi(): Promise<boolean> {
@@ -715,22 +712,34 @@ export async function disconnectEmailSyncApi(): Promise<boolean> {
   }
 }
 
-export async function scanEmailsNowApi(): Promise<{ scannedCount: number; newFound: number; message: string }> {
+export interface EmailScanResult {
+  ok: boolean;
+  scannedCount: number;
+  newFound: number;
+  /** Correos bancarios que quedan por revisar (se leen por tandas) */
+  remaining: number;
+  message: string;
+}
+
+export async function scanEmailsNowApi(): Promise<EmailScanResult> {
   try {
     const data = await send("/email-sync/scan-now", "POST");
     return {
+      ok: true,
       scannedCount: data.scanned_count,
       newFound: data.new_found,
+      remaining: data.remaining ?? 0,
       message: data.message,
     };
   } catch (err) {
-    console.warn("Error running scan-now:", err);
+    return {
+      ok: false,
+      scannedCount: 0,
+      newFound: 0,
+      remaining: 0,
+      message: err instanceof Error ? err.message : "No se pudo conectar con el servidor para escanear correos.",
+    };
   }
-  return {
-    scannedCount: 0,
-    newFound: 0,
-    message: "No se pudo conectar con el servidor para escanear correos.",
-  };
 }
 
 export async function checkFinancialAlertsApi(): Promise<NotificationItem[]> {
