@@ -96,7 +96,12 @@ with engine.begin() as conn:
     conn.execute(text("INSERT INTO pending_notifications VALUES "
                       "('a','u1','m1',0,0,0,'2026-12-01'), ('b','u1','m1',0,1,1,'2026-12-02'), ('c','u1','m1',0,0,0,'2026-12-03'),"
                       "('d','u1','m2',0,0,0,'2026-12-05'), ('e','u1','m2',0,0,0,'2026-12-04'), ('f','u2','m1',0,0,0,'2026-12-01'),"
-                      "('g','u1',NULL,0,0,0,'2026-12-01'), ('h','u1',NULL,0,0,0,'2026-12-01')"))
+                      "('g','u1',NULL,0,0,0,'2026-12-01'), ('h','u1',NULL,0,0,0,'2026-12-01'),"
+                      # La misma alerta en tres días + otra regla con una sola copia
+                      "('r1','u1','alert-budget80-b1-2026-12-01',0,0,0,'2026-12-01'),"
+                      "('r2','u1','alert-budget80-b1-2026-12-03',0,0,0,'2026-12-03'),"
+                      "('r3','u1','alert-budget80-b1-2026-12-02',0,0,0,'2026-12-02'),"
+                      "('s1','u1','alert-minbal-a1-2026-12-02',0,0,0,'2026-12-02')"))
     path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "alembic", "versions", "0009_unique_notifications.py")
     spec = importlib.util.spec_from_file_location("m0009", path)
     migration = importlib.util.module_from_spec(spec)
@@ -107,7 +112,12 @@ with engine.begin() as conn:
             text(f"CREATE UNIQUE INDEX {name} ON {table} ({', '.join(cols)})"))),
     })
     migration.upgrade()
-    kept = sorted(r[0] for r in conn.execute(text("SELECT id FROM pending_notifications")))
+    kept = sorted(r[0] for r in conn.execute(text("SELECT id FROM pending_notifications WHERE id NOT LIKE 'r%' AND id NOT LIKE 's%'")))
+    visible_alerts = sorted(r[0] for r in conn.execute(text(
+        "SELECT id FROM pending_notifications WHERE email_message_id LIKE 'alert-%' AND is_dismissed = 0")))
+    alert_rows = conn.execute(text("SELECT count(*) FROM pending_notifications WHERE email_message_id LIKE 'alert-%'")).scalar()
 assert kept == ["b", "e", "f", "g", "h"], kept  # m1: la descartada; m2: la más antigua; sin clave: intactas
+assert visible_alerts == ["r2", "s1"], visible_alerts  # de cada regla, solo la más reciente sigue visible
+assert alert_rows == 4  # las viejas se descartan, no se borran
 
 print("OK: checks de notificaciones pasaron")
