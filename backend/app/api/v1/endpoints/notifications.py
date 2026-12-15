@@ -5,6 +5,8 @@ from datetime import date, datetime, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -62,6 +64,16 @@ def _get_notification(db: Session, user_id: str, notif_id: str) -> PendingNotifi
     return notif
 
 
+def _add_once(db: Session, **values) -> bool:
+    """Crea la notificación solo si esa clave no existe aún para el usuario, aunque otro dispositivo
+    la esté creando en el mismo instante (el índice único decide). True si se creó."""
+    insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+    stmt = insert(PendingNotification).values(**values).on_conflict_do_nothing(
+        index_elements=["user_id", "email_message_id"]
+    )
+    return db.execute(stmt).rowcount == 1
+
+
 # ==========================================
 # NOTIFICATIONS CRUD
 # ==========================================
@@ -115,6 +127,21 @@ def delete_notification(
     notif.is_read = True
     db.commit()
     return {"status": "success", "message": "Notificación descartada permanentemente."}
+
+
+@router.post("/notifications/clear")
+def clear_notifications(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Descarta todas las notificaciones activas. Los borradores de correo no vuelven a crearse."""
+    cleared = db.query(PendingNotification).filter(
+        PendingNotification.user_id == current_user.id,
+        PendingNotification.is_dismissed == False,
+        PendingNotification.is_processed == False,
+    ).update({PendingNotification.is_dismissed: True, PendingNotification.is_read: True}, synchronize_session=False)
+    db.commit()
+    return {"status": "success", "cleared": cleared}
 
 
 # ==========================================
@@ -237,11 +264,11 @@ def scan_emails_now(
             continue  # se reintenta en el próximo escaneo
         if tx is None:
             # Correo del banco sin movimiento (publicidad, estado de cuenta...): se marca como visto
-            db.add(PendingNotification(
-                user_id=current_user.id, title="Correo bancario sin movimiento", message=message["subject"][:1000] or "-",
+            _add_once(
+                db, user_id=current_user.id, title="Correo bancario sin movimiento", message=message["subject"][:1000] or "-",
                 source="gmail", target_type="expense", draft_data="{}", is_read=True, is_dismissed=True,
                 email_message_id=message["id"],
-            ))
+            )
             continue
         bank = gmail.bank_for_sender(message["sender"])
         account = email_tx.match_account(accounts, tx, bank)
@@ -251,12 +278,12 @@ def scan_emails_now(
             "amount": tx["amount"], "description": tx["merchant"], "category": tx["category"],
             "date": tx["date"], "currency": tx["currency"], account_key: account.name if account else None,
         }
-        db.add(PendingNotification(
-            user_id=current_user.id, title=title, message=text, source="gmail", target_type=tx["type"],
+        # Si otro dispositivo escaneó el mismo correo a la vez, no se duplica ni se cuenta dos veces
+        found += _add_once(
+            db, user_id=current_user.id, title=title, message=text, source="gmail", target_type=tx["type"],
             draft_data=json.dumps({k: v for k, v in draft.items() if v is not None}, ensure_ascii=False),
             email_message_id=message["id"],
-        ))
-        found += 1
+        )
 
     remaining = len(new_ids) - len(batch)
     integration.last_error = None
@@ -319,13 +346,23 @@ def check_financial_alerts(
             PendingNotification.email_message_id.like(f"alert-%-{today_str}"),
         )
     }
+    # Reglas con una alerta aún pendiente de días anteriores: no se repite cada día mientras siga ahí
+    pending_rules = {
+        key[: -len(today_str) - 1] for (key,) in db.query(PendingNotification.email_message_id).filter(
+            PendingNotification.user_id == current_user.id,
+            PendingNotification.email_message_id.like("alert-%"),
+            PendingNotification.is_dismissed == False,
+            PendingNotification.is_processed == False,
+        )
+    }
 
     def emit(key: str, title: str, message: str, target_type: str, draft: dict) -> None:
         alert_key = f"{key}-{today_str}"
-        if alert_key in existing_keys:
+        if alert_key in existing_keys or key in pending_rules:
             return
         existing_keys.add(alert_key)
-        db.add(PendingNotification(
+        _add_once(
+            db,
             user_id=current_user.id,
             title=title,
             message=message,
@@ -333,7 +370,7 @@ def check_financial_alerts(
             target_type=target_type,
             draft_data=json.dumps(draft),
             email_message_id=alert_key,
-        ))
+        )
 
     # 1. Cuentas y tarjetas de crédito
     for acc in db.query(Account).filter(Account.user_id == current_user.id).all():

@@ -22,6 +22,7 @@ import {
   checkFinancialAlertsApi,
   markNotificationReadApi,
   deleteNotificationApi,
+  clearNotificationsApi,
 } from "@/lib/api";
 import {
   requestSystemNotificationPermission,
@@ -41,6 +42,8 @@ export default function NotificationBell({
 }: NotificationBellProps) {
   const [internalNotifications, setInternalNotifications] = useState<NotificationItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const notifications = externalNotifications || internalNotifications;
@@ -99,6 +102,20 @@ export default function NotificationBell({
     await deleteNotificationApi(id);
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("fydry_storage_updated"));
+    }
+  };
+
+  const handleClearAll = async () => {
+    setIsClearing(true);
+    try {
+      await clearNotificationsApi();
+      if (!externalNotifications) setInternalNotifications([]);
+      setConfirmClear(false);
+      window.dispatchEvent(new Event("fydry_storage_updated"));
+    } catch (err) {
+      console.warn("No se pudieron borrar las notificaciones:", err);
+    } finally {
+      setIsClearing(false);
     }
   };
 
@@ -165,7 +182,10 @@ export default function NotificationBell({
       {/* Botón de Campanita */}
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => {
+          setIsOpen(!isOpen);
+          setConfirmClear(false);
+        }}
         className="relative p-2.5 rounded-2xl bg-zinc-100/80 hover:bg-zinc-200/80 text-zinc-700 hover:text-zinc-950 transition-all cursor-pointer border border-zinc-200/60 flex items-center justify-center"
         title="Notificaciones y alertas financieras"
       >
@@ -208,6 +228,30 @@ export default function NotificationBell({
                 </button>
               )}
             </div>
+
+            {/* Borrar todas (con confirmación en línea) */}
+            {notifications.length > 0 && (
+              <div className="px-4 py-2 border-b border-zinc-100 flex items-center justify-end gap-2 text-[11px]">
+                {confirmClear ? (
+                  <>
+                    <span className="text-zinc-600 mr-auto">¿Borrar las {notifications.length} notificaciones?</span>
+                    <button type="button" onClick={() => setConfirmClear(false)} disabled={isClearing}
+                      className="px-2.5 py-1 rounded-lg border border-zinc-200 bg-white font-semibold text-zinc-700 hover:bg-zinc-50 cursor-pointer disabled:opacity-50">
+                      Cancelar
+                    </button>
+                    <button type="button" onClick={handleClearAll} disabled={isClearing}
+                      className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 font-semibold text-white cursor-pointer disabled:opacity-50">
+                      {isClearing ? "Borrando..." : "Sí, borrar"}
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" onClick={() => setConfirmClear(true)}
+                    className="flex items-center gap-1 font-semibold text-zinc-500 hover:text-red-600 cursor-pointer">
+                    <Trash2 className="w-3 h-3" aria-hidden="true" /> Borrar todas
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* List */}
             <div className="max-h-[380px] overflow-y-auto divide-y divide-zinc-100">

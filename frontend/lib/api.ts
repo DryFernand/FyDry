@@ -684,6 +684,11 @@ export async function deleteNotificationApi(id: string): Promise<void> {
   }
 }
 
+/** Descarta todas las notificaciones activas. Lanza el error del servidor si falla. */
+export async function clearNotificationsApi(): Promise<number> {
+  return (await send<{ cleared: number }>("/notifications/clear", "POST")).cleared;
+}
+
 // ==========================================
 // EMAIL SYNC (GMAIL) API
 // ==========================================

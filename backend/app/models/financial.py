@@ -140,6 +140,8 @@ class EmailIntegration(Base, TimestampMixin):
 class PendingNotification(Base, TimestampMixin):
     """Notificación de sistema (alertas) o borrador pendiente de confirmación."""
     __tablename__ = "pending_notifications"
+    # Una sola por clave (correo de Gmail o alerta del día): aunque el teléfono y la PC la generen a la vez
+    __table_args__ = (Index("uq_pending_notifications_user_msg", "user_id", "email_message_id", unique=True),)
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
