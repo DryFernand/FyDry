@@ -1,10 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Loader2, Lock, Pencil, Plus, Trash2, X } from "lucide-react";
-import { createCategoryApi, deleteCategoryApi, renameCategoryApi } from "@/lib/api";
+import { useEffect, useState } from "react";
+import { ArrowRight, Check, Loader2, Lock, Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  createCategoryApi,
+  deleteCategoryApi,
+  deleteMerchantRuleApi,
+  fetchMerchantRulesApi,
+  renameCategoryApi,
+  type MerchantRuleItem,
+} from "@/lib/api";
 import type { CategoryItem, CategoryKind } from "@/lib/categories";
 import { CATEGORIES_UPDATED_EVENT, useCategories } from "@/lib/useCategories";
+import { useLanguage } from "@/context/LanguageContext";
 
 const input =
   "w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-xs placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900";
@@ -18,6 +26,8 @@ function notifyChanged() {
 
 /** Pestaña de Configuración: crear, renombrar y eliminar categorías del usuario. */
 export default function CategoriesSettings() {
+  const { language } = useLanguage();
+  const isEn = language === "en";
   const { items } = useCategories();
   const [kind, setKind] = useState<CategoryKind>("expense");
   const [newName, setNewName] = useState("");
@@ -25,6 +35,55 @@ export default function CategoriesSettings() {
   const [deleting, setDeleting] = useState<{ id: string; moveTo: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [rules, setRules] = useState<MerchantRuleItem[]>([]);
+  const [loadingRules, setLoadingRules] = useState(true);
+  const [deletingRuleId, setDeletingRuleId] = useState<string | null>(null);
+  const [rulesError, setRulesError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetchMerchantRulesApi()
+      .then((data) => {
+        if (alive) setRules(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (alive) {
+          setRulesError(
+            err instanceof Error
+              ? err.message
+              : isEn
+                ? "Could not load merchant rules."
+                : "No se pudieron cargar las reglas."
+          );
+        }
+      })
+      .finally(() => {
+        if (alive) setLoadingRules(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [isEn]);
+
+  const handleDeleteRule = async (id: string) => {
+    if (deletingRuleId) return;
+    setDeletingRuleId(id);
+    setRulesError(null);
+    try {
+      await deleteMerchantRuleApi(id);
+      setRules((prev) => prev.filter((r) => r.id !== id));
+    } catch (err) {
+      setRulesError(
+        err instanceof Error
+          ? err.message
+          : isEn
+            ? "Could not delete rule."
+            : "No se pudo eliminar la regla."
+      );
+    } finally {
+      setDeletingRuleId(null);
+    }
+  };
 
   const list = items.filter((c) => c.kind === kind);
   const otherKey = kind === "expense" ? "other_expense" : "other_income";
@@ -230,6 +289,87 @@ export default function CategoriesSettings() {
           })}
         </ul>
       )}
+
+      {/* Reglas aprendidas por comercio */}
+      <div className="pt-4 border-t border-zinc-200/80 space-y-2.5">
+        <div>
+          <h4 className="text-xs font-bold text-zinc-950">
+            {isEn ? "Learned merchant rules" : "Reglas aprendidas por comercio"}
+          </h4>
+          <p className="text-[11px] text-zinc-500 mt-0.5">
+            {isEn
+              ? "When you adjust a category for a merchant, FyDry remembers it for future records."
+              : "Cuando corriges la categoría de un comercio, FyDry la recuerda para próximos registros."}
+          </p>
+        </div>
+
+        {rulesError && (
+          <p role="alert" className="text-[11px] font-medium text-rose-600">
+            {rulesError}
+          </p>
+        )}
+
+        {loadingRules ? (
+          <div className="flex items-center justify-center py-6 text-zinc-400" role="status">
+            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            <span className="sr-only">
+              {isEn ? "Loading learned rules" : "Cargando reglas aprendidas"}
+            </span>
+          </div>
+        ) : rules.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/60 px-4 py-5 text-center">
+            <p className="text-[11px] text-zinc-500">
+              {isEn
+                ? "No rules yet. FyDry learns automatically when you correct the category of an expense or income."
+                : "Aún no tienes reglas. FyDry aprende automáticamente al corregir la categoría de un gasto o ingreso."}
+            </p>
+          </div>
+        ) : (
+          <ul className="rounded-2xl border border-zinc-200/80 divide-y divide-zinc-100 bg-white">
+            {rules.map((rule) => (
+              <li key={rule.id} className="px-3 py-2 flex items-center gap-2 min-h-8">
+                <div className="flex-1 min-w-0 flex items-center gap-1.5 text-xs">
+                  <span className="font-medium text-zinc-900 truncate">{rule.merchant_key}</span>
+                  <ArrowRight className="w-3 h-3 text-zinc-400 shrink-0" aria-hidden="true" />
+                  <span className="text-zinc-600 truncate">{rule.category}</span>
+                </div>
+                <span
+                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                    rule.kind === "income"
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200/60"
+                      : "bg-zinc-100 text-zinc-600 border border-zinc-200/60"
+                  }`}
+                >
+                  {rule.kind === "income"
+                    ? isEn
+                      ? "Income"
+                      : "Ingreso"
+                    : isEn
+                      ? "Expense"
+                      : "Gasto"}
+                </span>
+                <button
+                  type="button"
+                  disabled={deletingRuleId === rule.id}
+                  onClick={() => handleDeleteRule(rule.id)}
+                  aria-label={
+                    isEn
+                      ? `Delete rule for ${rule.merchant_key}`
+                      : `Eliminar regla de ${rule.merchant_key}`
+                  }
+                  className={`${iconBtn} text-zinc-400 hover:text-red-600 hover:bg-red-50 shrink-0`}
+                >
+                  {deletingRuleId === rule.id ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

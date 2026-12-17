@@ -84,6 +84,8 @@ export interface NotificationItem {
     amount?: number;
     description?: string;
     category?: string;
+    account_id?: string;
+    account_name?: string;
     from_account_name?: string;
     to_account_name?: string;
     date?: string;

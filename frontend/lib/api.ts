@@ -835,3 +835,80 @@ export async function checkFinancialAlertsApi(): Promise<NotificationItem[]> {
   }
   return [];
 }
+
+// ==========================================
+// GLOBAL SEARCH API
+// ==========================================
+export interface SearchResultItem {
+  id: string;
+  kind: "expense" | "income" | "movement";
+  title: string;
+  subtitle: string;
+  amount: number;
+  date: string;
+  category: string | null;
+  account_name: string | null;
+}
+
+export async function searchGlobalApi(query: string, limit = 20): Promise<SearchResultItem[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  const data = await send<{ results: SearchResultItem[] }>(
+    `/search?q=${encodeURIComponent(trimmed)}&limit=${encodeURIComponent(String(limit))}`
+  );
+  return Array.isArray(data?.results) ? data.results : [];
+}
+
+// ==========================================
+// NOTIFICATION APPROVAL API
+// ==========================================
+export interface ApproveNotificationResult {
+  status: string;
+  notification: NotificationItem;
+  created_id: string;
+  kind: "expense" | "income";
+}
+
+export async function approveNotificationApi(id: string): Promise<ApproveNotificationResult> {
+  const data = await send<{
+    status: string;
+    notification: unknown;
+    created_id: string;
+    kind: "expense" | "income";
+  }>(`/notifications/${encodeURIComponent(id)}/approve`, "POST");
+  return {
+    status: data.status,
+    notification: toNotification(data.notification),
+    created_id: data.created_id,
+    kind: data.kind,
+  };
+}
+
+export interface ApproveAllNotificationsResult {
+  approved: number;
+  skipped: number;
+  approved_ids: string[];
+}
+
+export async function approveAllNotificationsApi(): Promise<ApproveAllNotificationsResult> {
+  return send<ApproveAllNotificationsResult>("/notifications/approve-all", "POST");
+}
+
+// ==========================================
+// MERCHANT CATEGORY RULES API
+// ==========================================
+export interface MerchantRuleItem {
+  id: string;
+  merchant_key: string;
+  category: string;
+  kind: "expense" | "income";
+  updated_at: string;
+}
+
+export async function fetchMerchantRulesApi(): Promise<MerchantRuleItem[]> {
+  return send<MerchantRuleItem[]>("/merchant-rules");
+}
+
+export async function deleteMerchantRuleApi(id: string): Promise<void> {
+  await send(`/merchant-rules/${encodeURIComponent(id)}`, "DELETE");
+}

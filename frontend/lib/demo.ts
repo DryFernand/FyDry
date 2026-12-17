@@ -114,6 +114,8 @@ interface RawNotification {
     amount?: number;
     description?: string;
     category?: string;
+    account_id?: string;
+    account_name?: string;
     from_account_name?: string;
     to_account_name?: string;
     date?: string;
@@ -157,6 +159,14 @@ interface RawUserSettings {
   primary_goals: string[];
 }
 
+interface RawMerchantRule {
+  id: string;
+  merchant_key: string;
+  category: string;
+  kind: "expense" | "income";
+  updated_at: string;
+}
+
 interface DemoStore {
   seq: number;
   user: {
@@ -177,6 +187,7 @@ interface DemoStore {
   goals: RawGoal[];
   notifications: RawNotification[];
   plans: RawPlan[];
+  merchantRules: RawMerchantRule[];
 }
 
 let store: DemoStore | null = null;
@@ -701,6 +712,22 @@ function createInitialStore(): DemoStore {
     goals,
     notifications,
     plans,
+    merchantRules: [
+      {
+        id: "demo-rule-1",
+        merchant_key: "Supermercado Bravo",
+        category: "Supermercado & Alimentación",
+        kind: "expense",
+        updated_at: `${d2}T18:20:00.000Z`,
+      },
+      {
+        id: "demo-rule-2",
+        merchant_key: "Farmacia Carol",
+        category: "Salud & Farmacia",
+        kind: "expense",
+        updated_at: `${d6}T12:00:00.000Z`,
+      },
+    ],
   };
 }
 
@@ -859,6 +886,62 @@ export function exitDemoMode(): void {
     }
   }
   store = null;
+}
+
+function approveDemoNotification(
+  s: DemoStore,
+  notif: RawNotification
+): { ok: true; createdId: string; kind: "expense" | "income" } | { ok: false; error: string } {
+  if (notif.target_type !== "expense" && notif.target_type !== "income") {
+    return { ok: false, error: "Este borrador no es un gasto ni un ingreso." };
+  }
+  const d = notif.draft_data || {};
+  const amount = typeof d.amount === "number" ? d.amount : 0;
+  const description = (d.description || "").trim();
+  const category = (d.category || "").trim();
+  const accName = (
+    d.account_name ||
+    (notif.target_type === "income" ? d.to_account_name : d.from_account_name) ||
+    d.from_account_name ||
+    d.to_account_name ||
+    ""
+  ).trim();
+  const acc = findAccount(s, d.account_id ?? null, accName || null);
+
+  if (amount <= 0 || !description || !category || !acc) {
+    return { ok: false, error: "El borrador está incompleto o la cuenta no existe." };
+  }
+  if (notif.target_type === "expense" && acc.type !== "credit_card" && acc.balance < amount) {
+    return { ok: false, error: "Fondos insuficientes en la cuenta seleccionada." };
+  }
+
+  const now = new Date();
+  const txDate = d.date || isoDate(now.getFullYear(), now.getMonth(), now.getDate());
+  const created: RawTransaction = {
+    id: nextId(notif.target_type === "expense" ? "exp" : "inc"),
+    description,
+    amount,
+    category,
+    account_id: acc.id,
+    account_name: acc.name,
+    date: txDate,
+    created_at: now.toISOString(),
+  };
+
+  if (notif.target_type === "expense") {
+    acc.balance =
+      acc.type === "credit_card"
+        ? Math.round((acc.balance + amount) * 100) / 100
+        : Math.round((acc.balance - amount) * 100) / 100;
+    s.expenses.unshift(created);
+  } else {
+    acc.balance = Math.round((acc.balance + amount) * 100) / 100;
+    s.incomes.unshift(created);
+  }
+
+  notif.is_processed = true;
+  notif.is_read = true;
+  return { ok: true, createdId: created.id, kind: notif.target_type };
 }
 
 /** Resuelve peticiones de la API contra el store en memoria mientras el modo demo está activo. */
@@ -1497,6 +1580,125 @@ export function handleDemoRequest(
   if (notifDeleteMatch && upper === "DELETE") {
     s.notifications = s.notifications.filter((n) => n.id !== notifDeleteMatch[1]);
     return { ok: true };
+  }
+  const notifApproveMatch = cleanPath.match(/^\/notifications\/([^/]+)\/approve$/);
+  if (notifApproveMatch && upper === "POST") {
+    const notif = s.notifications.find((n) => n.id === notifApproveMatch[1]);
+    if (!notif || notif.is_processed) {
+      throw new DemoRequestError("Notificación no encontrada o ya procesada.", 404);
+    }
+    const result = approveDemoNotification(s, notif);
+    if (!result.ok) {
+      throw new DemoRequestError(result.error, 400);
+    }
+    return {
+      status: "approved",
+      notification: clone(notif),
+      created_id: result.createdId,
+      kind: result.kind,
+    };
+  }
+  if (cleanPath === "/notifications/approve-all" && upper === "POST") {
+    let approved = 0;
+    let skipped = 0;
+    const approvedIds: string[] = [];
+    for (const notif of s.notifications) {
+      if (notif.is_processed || notif.source !== "gmail") continue;
+      const result = approveDemoNotification(s, notif);
+      if (result.ok) {
+        approved += 1;
+        approvedIds.push(notif.id);
+      } else {
+        skipped += 1;
+      }
+    }
+    return { approved, skipped, approved_ids: approvedIds };
+  }
+
+  // Global search
+  if (cleanPath === "/search" && upper === "GET") {
+    const q = (params.get("q") || "").trim();
+    const limit = Math.max(1, Math.min(50, asNumber(params.get("limit"), 20)));
+    if (!q) return { results: [] };
+    const lower = q.toLowerCase();
+    const isIsoDate = /^\d{4}-\d{2}-\d{2}$/.test(q);
+    const numericCandidate = Number(q.replace(/,/g, ""));
+    const isNumeric = !isIsoDate && q !== "" && Number.isFinite(numericCandidate);
+
+    const matches = (fields: (string | null | undefined)[], amount: number, date: string): boolean => {
+      if (isIsoDate && date === q) return true;
+      if (isNumeric && Math.abs(amount - numericCandidate) < 0.005) return true;
+      return fields.some((f) => typeof f === "string" && f.toLowerCase().includes(lower));
+    };
+
+    const results: {
+      id: string;
+      kind: "expense" | "income" | "movement";
+      title: string;
+      subtitle: string;
+      amount: number;
+      date: string;
+      category: string | null;
+      account_name: string | null;
+    }[] = [];
+
+    for (const e of s.expenses) {
+      if (matches([e.description, e.category, e.account_name], e.amount, e.date)) {
+        results.push({
+          id: e.id,
+          kind: "expense",
+          title: e.description,
+          subtitle: `${e.category} · ${e.account_name}`,
+          amount: e.amount,
+          date: e.date,
+          category: e.category,
+          account_name: e.account_name,
+        });
+      }
+    }
+    for (const i of s.incomes) {
+      if (matches([i.description, i.category, i.account_name], i.amount, i.date)) {
+        results.push({
+          id: i.id,
+          kind: "income",
+          title: i.description,
+          subtitle: `${i.category} · ${i.account_name}`,
+          amount: i.amount,
+          date: i.date,
+          category: i.category,
+          account_name: i.account_name,
+        });
+      }
+    }
+    for (const m of s.movements) {
+      if (matches([m.description, m.from_account_name, m.to_account_name], m.amount, m.date)) {
+        results.push({
+          id: m.id,
+          kind: "movement",
+          title: m.description,
+          subtitle: `${m.from_account_name} → ${m.to_account_name}`,
+          amount: m.amount,
+          date: m.date,
+          category: null,
+          account_name: m.from_account_name,
+        });
+      }
+    }
+
+    results.sort((a, b) => b.date.localeCompare(a.date));
+    return { results: results.slice(0, limit) };
+  }
+
+  // Merchant rules
+  if (cleanPath === "/merchant-rules" && upper === "GET") {
+    return clone(s.merchantRules);
+  }
+  const ruleMatch = cleanPath.match(/^\/merchant-rules\/([^/]+)$/);
+  if (ruleMatch && upper === "DELETE") {
+    const idx = s.merchantRules.findIndex((r) => r.id === ruleMatch[1]);
+    if (idx === -1) throw new DemoRequestError("Regla no encontrada.", 404);
+    s.merchantRules.splice(idx, 1);
+    return { status: "success", message: "Regla eliminada." };
   }
 
   throw new DemoRequestError(DEMO_RESTRICTED_MESSAGE, 403);

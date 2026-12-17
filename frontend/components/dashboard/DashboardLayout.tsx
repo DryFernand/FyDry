@@ -21,6 +21,7 @@ import {
   Plus,
   Target,
   Calculator,
+  Search,
 } from "lucide-react";
 import { DashboardTab, NotificationItem } from "./types";
 import DashboardHome from "./views/DashboardHome";
@@ -36,6 +37,7 @@ import CalculatorView from "./views/CalculatorView";
 import SettingsModal from "./SettingsModal";
 import NotificationBell from "./NotificationBell";
 import QuickTransactionModal from "./QuickTransactionModal";
+import GlobalSearchModal from "./GlobalSearchModal";
 import { apiRequest, checkFinancialAlertsApi, fetchEmailSyncStatusApi, postDueRecurringApi, scanEmailsNowApi } from "@/lib/api";
 import { enterDemoMode, exitDemoMode, isDemoMode } from "@/lib/demo";
 import { useLanguage } from "@/context/LanguageContext";
@@ -82,6 +84,7 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isQuickModalOpen, setIsQuickModalOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -287,6 +290,30 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
     verifyAuth();
   }, [router, isDemo]);
 
+  // Atajo PWA: ?action=new-expense abre el registro rápido de gastos y limpia la URL
+  useEffect(() => {
+    if (isLoadingAuth || typeof window === "undefined") return;
+    const action = new URLSearchParams(window.location.search).get("action");
+    if (action === "new-expense") {
+      window.history.replaceState(null, "", window.location.pathname);
+      const tid = window.setTimeout(() => setIsQuickModalOpen(true), 0);
+      return () => window.clearTimeout(tid);
+    }
+  }, [isLoadingAuth]);
+
+  // Atajo global Ctrl+K / Cmd+K para abrir la búsqueda global
+  useEffect(() => {
+    if (isLoadingAuth) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isLoadingAuth]);
+
   // Recorrido guiado post-registro con Camila (se abre automáticamente al llegar del registro/onboarding si aún no se ha completado)
   useEffect(() => {
     if (isLoadingAuth || typeof window === "undefined" || isDemo) return;
@@ -488,6 +515,16 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsSearchOpen(true)}
+            aria-label={language === "en" ? "Search" : "Buscar"}
+            title={language === "en" ? "Search (Ctrl+K)" : "Buscar (Ctrl+K)"}
+            className="p-2.5 rounded-2xl border border-zinc-200 text-zinc-600 cursor-pointer"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+
           {/* Campanita de Notificaciones Mobile */}
           <NotificationBell
             onOpenDraft={handleOpenDraft}
@@ -607,9 +644,21 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
           </div>
         )}
 
-        {/* Desktop Top Bar with NotificationBell & Quick Button */}
+        {/* Desktop Top Bar with Search, Quick Button & NotificationBell */}
         <div className="hidden md:flex items-center justify-end px-6 lg:px-8 pt-6 pb-2 print:hidden">
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setIsSearchOpen(true)}
+              aria-label={language === "en" ? "Global search" : "Búsqueda global"}
+              className="flex items-center gap-2 px-3 py-2 rounded-2xl border border-zinc-200/90 hover:border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-500 hover:text-zinc-800 text-xs font-medium shadow-2xs transition-all cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{language === "en" ? "Search" : "Buscar"}</span>
+              <kbd className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-zinc-100 text-zinc-500 border border-zinc-200/80">
+                Ctrl K
+              </kbd>
+            </button>
             <button
               type="button"
               onClick={() => setIsQuickModalOpen(true)}
@@ -741,6 +790,18 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
       <QuickTransactionModal
         isOpen={isQuickModalOpen}
         onClose={() => setIsQuickModalOpen(false)}
+        defaultType="expense"
+      />
+
+      {/* Global Search Command Palette (Ctrl+K / Cmd+K) */}
+      <GlobalSearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          setActiveDraft(null);
+          setIsSearchOpen(false);
+        }}
       />
 
       {/* Global Settings Modal */}

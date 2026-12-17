@@ -1,5 +1,32 @@
 # Registro de Cambios y Documentación del Proyecto (Documentatio.md)
 
+## [2026-12-17] - Fase 2: Fricción cero y retención (atajo PWA, búsqueda Ctrl+K, aprobación 1-toque y reglas por comercio)
+
+### Resumen
+Se completó la Fase 2 del plan en backend y frontend: atajo «Registrar gasto» en los manifiestos PWA, búsqueda global (`Ctrl+K` / `Cmd+K`), aprobación de borradores de Gmail en un toque (individual y en lote) protegida contra condiciones de carrera, y aprendizaje automático de categorías por comercio con migración `0011_merchant_rules`.
+
+### Cambios Realizados:
+- **Backend**:
+  - `backend/app/api/v1/endpoints/search.py` y `backend/app/api/v1/router.py`: `GET /api/v1/search?q=&limit=20` buscando en `Expense`, `Income` y `Movement` del usuario autenticado por texto (`ILIKE` con escape de `\`, `%`, `_`), monto exacto y fecha `YYYY-MM-DD`.
+  - `backend/app/api/v1/endpoints/notifications.py`: `POST /api/v1/notifications/{notif_id}/approve` y `POST /api/v1/notifications/approve-all` (savepoint `begin_nested()` por elemento) reutilizando `ledger.py`, con reclamo atómico mediante `UPDATE` condicional (`is_processed == False`, `is_dismissed == False`) para evitar duplicaciones por doble clic/concurrencia, rollback ante fallos, validación de `amount <= 0` tras redondeo `money()`, validación de tipos en `draft_data` y prioridad de reglas aprendidas sobre la IA en `scan_emails_now`.
+  - `backend/alembic/versions/0011_merchant_rules.py`, `backend/app/models/merchant_rule.py`, `backend/app/models/__init__.py` y `backend/app/services/merchant_rules.py`: tabla `merchant_rules` con índice único `(user_id, merchant_key, kind)`, normalización sin backtracking y `upsert_merchant_rule` con savepoint ante `IntegrityError`.
+  - `backend/app/api/v1/endpoints/financial.py`: aprendizaje automático al cambiar `category` en `PUT /expenses/{id}` y `PUT /incomes/{id}`.
+  - `backend/app/api/v1/endpoints/categories.py` y `backend/app/schemas/category.py`: `GET /api/v1/merchant-rules` (límite 500) y `DELETE /api/v1/merchant-rules/{rule_id}`.
+  - `backend/tests/check_phase2.py`: pruebas de búsqueda, aprobación individual/en lote, rollback sin fondos, `amount = 0.001` y reglas por comercio con aislamiento multi-usuario.
+- **Frontend**:
+  - `frontend/app/manifest.json/route.ts`, `frontend/public/manifest.light.json` y `frontend/public/manifest.dark.json`: agregado `shortcuts` «Registrar gasto» apuntando a `/dashboard?action=new-expense`.
+  - `frontend/components/dashboard/GlobalSearchModal.tsx`: command palette ES/EN con debounce 200ms, navegación por teclado (`↑`/`↓`/`Enter`/`Esc`), `maxLength={120}` y salto a la pestaña correspondiente.
+  - `frontend/components/dashboard/DashboardLayout.tsx`: apertura de `QuickTransactionModal` con `?action=new-expense` (limpiando la URL), atajo global `Ctrl+K`/`Cmd+K` y botones de búsqueda desktop/móvil.
+  - `frontend/components/dashboard/NotificationBell.tsx` y `frontend/components/dashboard/types.ts`: botón `✓` por borrador Gmail completo, botón «Aprobar todos», feedback inline y bloqueo de doble clic con `approvingRef`.
+  - `frontend/components/dashboard/CategoriesSettings.tsx`: sección «Reglas aprendidas por comercio» con listado y eliminación.
+  - `frontend/lib/api.ts` y `frontend/lib/demo.ts`: clientes API y soporte en memoria en `/demo` para búsqueda, aprobación de borradores y reglas por comercio.
+- **Auditoría**:
+  - `security-agent`: LUZ VERDE (tras corregir TOCTOU con `UPDATE` condicional atómico, rollback explícito, `IntegrityError` en `upsert_merchant_rule`, validación tras redondeo, `.limit(500)`, `approvingRef` y `maxLength={120}`).
+  - `qa-agent`: LUZ VERDE (11/11 `check_*.py`, `alembic heads` único `0011_merchant_rules`, manifests JSON válidos, 4/4 `*.check.mjs`, `tsc --noEmit` y `npm run build`).
+- **Pendiente de despliegue:** ejecutar `alembic upgrade head` sobre Supabase al publicar el backend.
+
+---
+
 ## [2026-12-17] - Fase 1: Landing y captación (Se llena sola, bancos RD, calculadoras SEO y modo demo)
 
 ### Resumen

@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.category import Category
+from app.models.merchant_rule import MerchantRule
 from app.models.user import User
-from app.schemas.category import CategoryCreate, CategoryRename, CategoryResponse
+from app.schemas.category import CategoryCreate, CategoryRename, CategoryResponse, MerchantRuleResponse
 from app.services.categories import OTHER_KEY, ensure_categories, ensure_unique, replace_category
 
 router = APIRouter()
@@ -76,3 +77,28 @@ def delete_category(category_id: str, move_to: Optional[str] = Query(None, max_l
     db.delete(cat)
     db.commit()
     return {"status": "success", "moved_to": target.name}
+
+
+@router.get("/merchant-rules", response_model=List[MerchantRuleResponse])
+def list_merchant_rules(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Lista las reglas de categorización aprendidas del usuario, más recientes primero."""
+    return (
+        db.query(MerchantRule)
+        .filter(MerchantRule.user_id == current_user.id)
+        .order_by(MerchantRule.updated_at.desc())
+        .limit(500)
+        .all()
+    )
+
+
+@router.delete("/merchant-rules/{rule_id}")
+def delete_merchant_rule(rule_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Elimina una regla de categorización aprendida del usuario."""
+    rule = db.query(MerchantRule).filter(
+        MerchantRule.id == rule_id, MerchantRule.user_id == current_user.id
+    ).first()
+    if not rule:
+        raise HTTPException(status_code=404, detail="Regla no encontrada.")
+    db.delete(rule)
+    db.commit()
+    return {"status": "success", "message": "Regla eliminada exitosamente."}

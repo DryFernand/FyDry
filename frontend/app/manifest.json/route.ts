@@ -23,6 +23,15 @@ export async function GET(request: NextRequest) {
         purpose: "any maskable",
       },
     ],
+    shortcuts: [
+      {
+        name: "Registrar gasto",
+        short_name: "Nuevo gasto",
+        description: "Abre el registro rápido de gastos en FyDry",
+        url: "/dashboard?action=new-expense",
+        icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+      },
+    ],
   };
 
   return NextResponse.json(manifest, {

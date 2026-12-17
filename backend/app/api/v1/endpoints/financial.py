@@ -12,6 +12,7 @@ from app.models.financial import Account, Expense, Income, Movement, Budget, Deb
 from app.models.planning import RecurringTransaction, SavingsGoal
 from app.services.ledger import money, get_account, resolve_account, apply_delta, ensure_funds, ensure_can_receive, LIABILITY_TYPES
 from app.services.categories import category_name
+from app.services.merchant_rules import upsert_merchant_rule
 from app.schemas.financial import (
     AccountCreate,
     AccountUpdate,
@@ -290,6 +291,7 @@ def update_expense(
         raise HTTPException(status_code=400, detail="Este gasto es el impuesto de un traspaso. Edita el monto desde el traspaso.")
 
     old_amount = money(expense.amount)
+    old_category = expense.category
     new_amount = data.get("amount", old_amount)
 
     # 1. Revertir efecto anterior
@@ -321,6 +323,9 @@ def update_expense(
     elif account_changed:
         expense.account_id = None
         expense.account_name = data.get("account_name") or expense.account_name
+
+    if "category" in data and expense.category != old_category:
+        upsert_merchant_rule(db, current_user.id, expense.description, expense.category, "expense")
 
     db.commit()
     db.refresh(expense)
@@ -410,6 +415,7 @@ def update_income(
         raise HTTPException(status_code=404, detail="Ingreso no encontrado.")
 
     data = _updates(inc_in)
+    old_category = income.category
     account_changed = "account_id" in data or "account_name" in data
 
     old_account = get_account(db, current_user.id, income.account_id) if income.account_id else None
@@ -431,6 +437,9 @@ def update_income(
     elif account_changed:
         income.account_id = None
         income.account_name = data.get("account_name") or income.account_name
+
+    if "category" in data and income.category != old_category:
+        upsert_merchant_rule(db, current_user.id, income.description, income.category, "income")
 
     db.commit()
     db.refresh(income)

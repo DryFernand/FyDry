@@ -15,6 +15,7 @@ import {
   ShieldAlert,
   PieChart,
   ArrowDownCircle,
+  Loader2,
 } from "lucide-react";
 import { NotificationItem } from "./types";
 import {
@@ -23,8 +24,25 @@ import {
   markNotificationReadApi,
   deleteNotificationApi,
   clearNotificationsApi,
+  approveNotificationApi,
+  approveAllNotificationsApi,
 } from "@/lib/api";
 import { enablePush, getPushState, PushState } from "@/lib/pushNotifications";
+import { useLanguage } from "@/context/LanguageContext";
+
+function isDraftApprovable(n: NotificationItem): boolean {
+  if (n.source !== "gmail" || n.isProcessed) return false;
+  if (n.targetType !== "expense" && n.targetType !== "income") return false;
+  const d = n.draftData;
+  if (!d || typeof d.amount !== "number" || d.amount <= 0) return false;
+  if (!d.category?.trim() || !d.description?.trim()) return false;
+  return Boolean(
+    d.account_id?.trim() ||
+      d.from_account_name?.trim() ||
+      d.to_account_name?.trim() ||
+      d.account_name?.trim()
+  );
+}
 
 interface NotificationBellProps {
   onOpenDraft: (item: NotificationItem) => void;
@@ -37,10 +55,16 @@ export default function NotificationBell({
   notifications: externalNotifications,
   onRefresh,
 }: NotificationBellProps) {
+  const { language } = useLanguage();
+  const isEn = language === "en";
   const [internalNotifications, setInternalNotifications] = useState<NotificationItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [isApprovingAll, setIsApprovingAll] = useState(false);
+  const [approveFeedback, setApproveFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const approvingRef = useRef(false);
   // Push en este dispositivo: el botón "Activar" solo se muestra mientras no esté activo
   const [pushState, setPushState] = useState<PushState>("unsupported");
   const [pushError, setPushError] = useState("");
@@ -81,6 +105,76 @@ export default function NotificationBell({
   }, [externalNotifications]);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const approvableCount = notifications.filter(isDraftApprovable).length;
+
+  const notifyDataChanged = () => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("fydry_storage_updated"));
+      window.dispatchEvent(new CustomEvent("fydry_refresh_data"));
+    }
+  };
+
+  const handleApproveDraft = async (e: React.MouseEvent, item: NotificationItem) => {
+    e.stopPropagation();
+    if (approvingRef.current || approvingId !== null || isApprovingAll) return;
+    approvingRef.current = true;
+    setApprovingId(item.id);
+    setApproveFeedback(null);
+    try {
+      await approveNotificationApi(item.id);
+      if (!externalNotifications) {
+        setInternalNotifications((prev) => prev.filter((n) => n.id !== item.id));
+      }
+      notifyDataChanged();
+    } catch (err) {
+      setApproveFeedback({
+        ok: false,
+        text:
+          err instanceof Error
+            ? err.message
+            : isEn
+              ? "Could not approve draft."
+              : "No se pudo aprobar el borrador.",
+      });
+    } finally {
+      approvingRef.current = false;
+      setApprovingId(null);
+    }
+  };
+
+  const handleApproveAll = async () => {
+    if (approvingRef.current || isApprovingAll || approvingId !== null) return;
+    approvingRef.current = true;
+    setIsApprovingAll(true);
+    setApproveFeedback(null);
+    try {
+      const res = await approveAllNotificationsApi();
+      if (!externalNotifications && res.approved_ids.length > 0) {
+        const approvedSet = new Set(res.approved_ids);
+        setInternalNotifications((prev) => prev.filter((n) => !approvedSet.has(n.id)));
+      }
+      setApproveFeedback({
+        ok: true,
+        text: isEn
+          ? `${res.approved} approved, ${res.skipped} skipped`
+          : `${res.approved} aprobados, ${res.skipped} omitidos`,
+      });
+      notifyDataChanged();
+    } catch (err) {
+      setApproveFeedback({
+        ok: false,
+        text:
+          err instanceof Error
+            ? err.message
+            : isEn
+              ? "Could not approve drafts."
+              : "No se pudieron aprobar los borradores.",
+      });
+    } finally {
+      approvingRef.current = false;
+      setIsApprovingAll(false);
+    }
+  };
 
   const handleOpenDraft = async (item: NotificationItem) => {
     await markNotificationReadApi(item.id);
@@ -189,6 +283,7 @@ export default function NotificationBell({
           setIsOpen(!isOpen);
           setConfirmClear(false);
           setPushError("");
+          setApproveFeedback(null);
         }}
         className="relative p-2.5 rounded-2xl bg-zinc-100/80 hover:bg-zinc-200/80 text-zinc-700 hover:text-zinc-950 transition-all cursor-pointer border border-zinc-200/60 flex items-center justify-center"
         title="Notificaciones y alertas financieras"
@@ -237,7 +332,18 @@ export default function NotificationBell({
               <p role="alert" className="px-4 py-2 border-b border-zinc-100 text-[11px] text-red-600">{pushError}</p>
             )}
 
-            {/* Borrar todas (con confirmación en línea) */}
+            {approveFeedback && (
+              <p
+                role={approveFeedback.ok ? "status" : "alert"}
+                className={`px-4 py-2 border-b border-zinc-100 text-[11px] font-medium ${
+                  approveFeedback.ok ? "text-emerald-700 bg-emerald-50/60" : "text-rose-600 bg-rose-50/60"
+                }`}
+              >
+                {approveFeedback.text}
+              </p>
+            )}
+
+            {/* Aprobar todos / Borrar todas (con confirmación en línea) */}
             {notifications.length > 0 && (
               <div className="px-4 py-2 border-b border-zinc-100 flex items-center justify-end gap-2 text-[11px]">
                 {confirmClear ? (
@@ -253,10 +359,27 @@ export default function NotificationBell({
                     </button>
                   </>
                 ) : (
-                  <button type="button" onClick={() => setConfirmClear(true)}
-                    className="flex items-center gap-1 font-semibold text-zinc-500 hover:text-red-600 cursor-pointer">
-                    <Trash2 className="w-3 h-3" aria-hidden="true" /> Borrar todas
-                  </button>
+                  <>
+                    {approvableCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleApproveAll}
+                        disabled={isApprovingAll || approvingId !== null}
+                        className="mr-auto inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+                      >
+                        {isApprovingAll ? (
+                          <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Check className="w-3 h-3" aria-hidden="true" />
+                        )}
+                        <span>{isEn ? "Approve all" : "Aprobar todos"}</span>
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setConfirmClear(true)}
+                      className="flex items-center gap-1 font-semibold text-zinc-500 hover:text-red-600 cursor-pointer">
+                      <Trash2 className="w-3 h-3" aria-hidden="true" /> Borrar todas
+                    </button>
+                  </>
                 )}
               </div>
             )}
@@ -304,14 +427,32 @@ export default function NotificationBell({
                         <ExternalLink className="w-2.5 h-2.5" />
                       </span>
 
-                      <button
-                        type="button"
-                        onClick={(e) => handleDismiss(e, item.id)}
-                        className="p-1 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                        title="Descartar"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        {isDraftApprovable(item) && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleApproveDraft(e, item)}
+                            disabled={approvingId !== null || isApprovingAll}
+                            className="p-1 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-700 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                            title={isEn ? "Approve draft" : "Aprobar borrador"}
+                            aria-label={isEn ? "Approve draft" : "Aprobar borrador"}
+                          >
+                            {approvingId === item.id ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <Check className="w-3 h-3" />
+                            )}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => handleDismiss(e, item.id)}
+                          className="p-1 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          title="Descartar"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

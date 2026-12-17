@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal, Optional
 from pydantic import BaseModel, Field, field_validator
 
@@ -29,3 +30,11 @@ class CategoryResponse(ORMModel):
     kind: str
     name: str
     system_key: Optional[str] = None
+
+
+class MerchantRuleResponse(ORMModel):
+    id: str
+    merchant_key: str
+    category: str
+    kind: str
+    updated_at: datetime

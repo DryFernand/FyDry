@@ -16,6 +16,7 @@ from app.models.financial import (
 from app.models.planning import RecurringTransaction, SavingsGoal, PlannerSnapshot
 from app.models.category import Category
 from app.models.push import PushSubscription
+from app.models.merchant_rule import MerchantRule
 
 __all__ = [
     "Base",
@@ -36,4 +37,5 @@ __all__ = [
     "PlannerSnapshot",
     "Category",
     "PushSubscription",
+    "MerchantRule",
 ]

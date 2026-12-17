@@ -2,6 +2,7 @@ import calendar
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
@@ -9,14 +10,18 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.api.deps import get_current_user
+from app.api.v1.endpoints.financial import record_expense, record_income
 from app.models.user import User
 from app.models.financial import Account, Budget, Expense, EmailIntegration, PendingNotification
 from app.services import email_transactions as email_tx
 from app.services import gmail
 from app.services.categories import ensure_categories
-from app.services.ledger import money, budget_period, LIABILITY_TYPES
+from app.services.ledger import money, budget_period, resolve_account, LIABILITY_TYPES
+from app.services.merchant_rules import find_merchant_rule
 from app.services.notify import add_once as _add_once, send_pending_push
 from app.schemas.financial import (
+    MAX_AMOUNT,
+    parse_flexible_date,
     NotificationResponse,
     EmailIntegrationResponse,
     EmailSyncConnectRequest,
@@ -117,6 +122,133 @@ def delete_notification(
     notif.is_read = True
     db.commit()
     return {"status": "success", "message": "Notificación descartada permanentemente."}
+
+
+@router.post("/notifications/approve-all")
+def approve_all_notifications(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Aprueba en lote todos los borradores pendientes de Gmail completos; omite los incompletos o inválidos."""
+    pending = db.query(PendingNotification).filter(
+        PendingNotification.user_id == current_user.id,
+        PendingNotification.is_processed == False,
+        PendingNotification.is_dismissed == False,
+        PendingNotification.source == "gmail",
+    ).order_by(PendingNotification.created_at.asc()).all()
+
+    approved = 0
+    skipped = 0
+    approved_ids: List[str] = []
+    for notif in pending:
+        try:
+            with db.begin_nested():
+                _approve_notification(db, current_user.id, notif)
+            approved += 1
+            approved_ids.append(notif.id)
+        except HTTPException:
+            skipped += 1
+
+    db.commit()
+    return {"approved": approved, "skipped": skipped, "approved_ids": approved_ids}
+
+
+def _approve_notification(db: Session, user_id: str, notif: PendingNotification) -> tuple[str, str]:
+    """Valida un borrador de Gmail, crea el gasto/ingreso con las reglas del ledger y marca la notificación (sin commit)."""
+    if notif.is_processed or notif.is_dismissed:
+        raise HTTPException(status_code=400, detail="Esta notificación ya fue procesada o descartada.")
+    if notif.source != "gmail" or notif.target_type not in ("expense", "income"):
+        raise HTTPException(status_code=400, detail="Solo se pueden aprobar borradores de gasto o ingreso de Gmail.")
+
+    try:
+        draft = json.loads(notif.draft_data) if notif.draft_data else {}
+    except ValueError:
+        raise HTTPException(status_code=400, detail="El borrador de la notificación no tiene un JSON válido.")
+    if not isinstance(draft, dict):
+        raise HTTPException(status_code=400, detail="El borrador de la notificación no es válido.")
+
+    raw_amount = draft.get("amount")
+    if raw_amount is None or isinstance(raw_amount, bool):
+        raise HTTPException(status_code=400, detail="El borrador no incluye un monto válido.")
+    try:
+        dec_amount = Decimal(str(raw_amount))
+    except InvalidOperation:
+        raise HTTPException(status_code=400, detail="El monto del borrador no es válido.")
+    if not dec_amount.is_finite() or dec_amount <= 0 or dec_amount > MAX_AMOUNT:
+        raise HTTPException(status_code=400, detail="El monto del borrador debe ser mayor que cero.")
+    amount = money(dec_amount)
+    if amount <= 0:
+        raise HTTPException(status_code=400, detail="El monto del borrador debe ser mayor que cero.")
+
+    category = str(draft.get("category") or "").strip()[:100]
+    if not category:
+        raise HTTPException(status_code=400, detail="El borrador no tiene una categoría asignada.")
+
+    description = str(draft.get("description") or notif.title or "").strip()[:255]
+    if not description:
+        raise HTTPException(status_code=400, detail="El borrador no tiene descripción.")
+
+    raw_date = draft.get("date")
+    try:
+        when = parse_flexible_date(raw_date) if raw_date not in (None, "") else date.today()
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=400, detail="La fecha del borrador no es válida.")
+
+    account_id = draft.get("account_id")
+    account_name = (
+        draft.get("from_account_name")
+        or draft.get("to_account_name")
+        or draft.get("account_name")
+    )
+    if account_id is not None and not isinstance(account_id, str):
+        raise HTTPException(status_code=400, detail="El identificador de cuenta del borrador no es válido.")
+    if account_name is not None and not isinstance(account_name, str):
+        raise HTTPException(status_code=400, detail="El nombre de cuenta del borrador no es válido.")
+    if not account_id and not (account_name and account_name.strip()):
+        raise HTTPException(status_code=400, detail="El borrador no tiene una cuenta asociada.")
+    account = resolve_account(db, user_id, account_id, account_name)
+    if account is None:
+        raise HTTPException(status_code=400, detail="La cuenta del borrador no existe.")
+
+    claimed = db.query(PendingNotification).filter(
+        PendingNotification.id == notif.id,
+        PendingNotification.user_id == user_id,
+        PendingNotification.is_processed == False,
+        PendingNotification.is_dismissed == False,
+    ).update(
+        {PendingNotification.is_processed: True, PendingNotification.is_read: True},
+        synchronize_session="fetch",
+    )
+    if claimed == 0:
+        raise HTTPException(status_code=400, detail="Esta notificación ya fue procesada o descartada.")
+
+    recorder = record_expense if notif.target_type == "expense" else record_income
+    created = recorder(db, user_id, account.id, account.name, category, description, amount, when)
+    db.flush()
+    return created.id, notif.target_type
+
+
+@router.post("/notifications/{notif_id}/approve")
+def approve_notification(
+    notif_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Aprueba un borrador de Gmail en un toque y lo convierte en gasto o ingreso en la misma transacción."""
+    notif = _get_notification(db, current_user.id, notif_id)
+    try:
+        created_id, kind = _approve_notification(db, current_user.id, notif)
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    db.refresh(notif)
+    return {
+        "status": "approved",
+        "notification": _to_response(notif),
+        "created_id": created_id,
+        "kind": kind,
+    }
 
 
 @router.post("/notifications/clear")
@@ -264,9 +396,14 @@ def scan_emails_now(
         account = email_tx.match_account(accounts, tx, bank)
         title, text = email_tx.notification_text(tx, bank, account)
         account_key = "from_account_name" if tx["type"] == "expense" else "to_account_name"
+        valid_cats = expense_cats if tx["type"] == "expense" else income_cats
+        learned = find_merchant_rule(db, current_user.id, tx["merchant"], tx["type"])
+        learned_applied = bool(learned and learned in valid_cats)
+        category = learned if learned_applied else tx["category"]
         draft = {
-            "amount": tx["amount"], "description": tx["merchant"], "category": tx["category"],
+            "amount": tx["amount"], "description": tx["merchant"], "category": category,
             "date": tx["date"], "currency": tx["currency"], account_key: account.name if account else None,
+            **({"learned_rule": True} if learned_applied else {}),
         }
         # Si otro dispositivo escaneó el mismo correo a la vez, no se duplica ni se cuenta dos veces
         found += _add_once(
