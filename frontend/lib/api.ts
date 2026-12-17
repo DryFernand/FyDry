@@ -912,3 +912,75 @@ export async function fetchMerchantRulesApi(): Promise<MerchantRuleItem[]> {
 export async function deleteMerchantRuleApi(id: string): Promise<void> {
   await send(`/merchant-rules/${encodeURIComponent(id)}`, "DELETE");
 }
+
+// ==========================================
+// CARD STATEMENTS (PAGO SIN INTERESES) API
+// ==========================================
+export interface CardStatementItem {
+  account_id: string;
+  account_name: string;
+  currency: string;
+  current_balance: number;
+  last_cutoff_date: string;
+  next_cutoff_date: string;
+  due_date: string | null;
+  grace_days: number | null;
+  post_cutoff_charges: number;
+  payment_no_interest: number;
+}
+
+export async function fetchCardStatementsApi(): Promise<CardStatementItem[]> {
+  return send<CardStatementItem[]>("/accounts/card-statements");
+}
+
+// ==========================================
+// PLANNING CALENDAR API
+// ==========================================
+export type CalendarEventKind =
+  | "card_cutoff"
+  | "card_due"
+  | "recurring_expense"
+  | "recurring_income"
+  | "debt_due";
+
+export interface CalendarEventItem {
+  id: string;
+  date: string;
+  kind: CalendarEventKind;
+  direction: "in" | "out" | "info";
+  title: string;
+  subtitle: string;
+  amount: number | null;
+  currency: string;
+  source_id: string;
+}
+
+export interface UnscheduledDebtItem {
+  id: string;
+  creditor: string;
+  monthly_payment: number;
+  due_date: string;
+}
+
+export interface PlanningCalendarResponse {
+  year: number;
+  month: number;
+  events: CalendarEventItem[];
+  unscheduled_debts: UnscheduledDebtItem[];
+  totals: {
+    expected_expenses: number;
+    expected_incomes: number;
+    net: number;
+  };
+}
+
+export async function fetchPlanningCalendarApi(
+  year?: number,
+  month?: number
+): Promise<PlanningCalendarResponse> {
+  const params = new URLSearchParams();
+  if (typeof year === "number") params.set("year", String(year));
+  if (typeof month === "number") params.set("month", String(month));
+  const qs = params.toString();
+  return send<PlanningCalendarResponse>(`/planning/calendar${qs ? `?${qs}` : ""}`);
+}

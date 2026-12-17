@@ -944,6 +944,250 @@ function approveDemoNotification(
   return { ok: true, createdId: created.id, kind: notif.target_type };
 }
 
+function addDaysIso(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(y, (m || 1) - 1, (d || 1) + days);
+  return isoDate(dt.getFullYear(), dt.getMonth(), dt.getDate());
+}
+
+interface RawCardStatement {
+  account_id: string;
+  account_name: string;
+  currency: string;
+  current_balance: number;
+  last_cutoff_date: string;
+  next_cutoff_date: string;
+  due_date: string | null;
+  grace_days: number | null;
+  post_cutoff_charges: number;
+  payment_no_interest: number;
+}
+
+function computeDemoCardStatements(s: DemoStore): RawCardStatement[] {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const today = now.getDate();
+
+  return s.accounts
+    .filter((a) => a.type === "credit_card" && typeof a.cutoff_day === "number" && a.cutoff_day >= 1)
+    .map((acc) => {
+      const cutoffDay = acc.cutoff_day as number;
+      const lastCutoff =
+        today >= cutoffDay
+          ? monthDayClamped(y, m, cutoffDay)
+          : monthDayClamped(y, m - 1, cutoffDay);
+      const nextCutoff =
+        today >= cutoffDay
+          ? monthDayClamped(y, m + 1, cutoffDay)
+          : monthDayClamped(y, m, cutoffDay);
+      const graceDays = typeof acc.grace_days === "number" ? acc.grace_days : null;
+      const dueDate = graceDays !== null ? addDaysIso(lastCutoff, graceDays) : null;
+
+      const postCutoffCharges = s.expenses
+        .filter(
+          (e) =>
+            (e.account_id === acc.id || e.account_name === acc.name) &&
+            e.date > lastCutoff
+        )
+        .reduce((sum, e) => sum + e.amount, 0);
+
+      const postCutoffCredits = s.incomes
+        .filter(
+          (i) =>
+            (i.account_id === acc.id || i.account_name === acc.name) &&
+            i.date > lastCutoff
+        )
+        .reduce((sum, i) => sum + i.amount, 0);
+
+      const netPostCutoff = Math.round((postCutoffCharges - postCutoffCredits) * 100) / 100;
+      const paymentNoInterest = Math.max(
+        0,
+        Math.round((acc.balance - Math.max(0, netPostCutoff)) * 100) / 100
+      );
+
+      return {
+        account_id: acc.id,
+        account_name: acc.name,
+        currency: acc.currency || "DOP",
+        current_balance: acc.balance,
+        last_cutoff_date: lastCutoff,
+        next_cutoff_date: nextCutoff,
+        due_date: dueDate,
+        grace_days: graceDays,
+        post_cutoff_charges: Math.max(0, netPostCutoff),
+        payment_no_interest: paymentNoInterest,
+      };
+    });
+}
+
+function computeDemoPlanningCalendar(s: DemoStore, year: number, month: number) {
+  const monthIndex = month - 1;
+  const monthPrefix = `${year}-${pad2(month)}-`;
+  const monthStart = isoDate(year, monthIndex, 1);
+  const monthEnd = isoDate(year, monthIndex + 1, 0);
+  const defaultCurrency = s.settings.preferred_currency || "DOP";
+
+  const events: {
+    id: string;
+    date: string;
+    kind: "card_cutoff" | "card_due" | "recurring_expense" | "recurring_income" | "debt_due";
+    direction: "in" | "out" | "info";
+    title: string;
+    subtitle: string;
+    amount: number | null;
+    currency: string;
+    source_id: string;
+  }[] = [];
+
+  const statements = computeDemoCardStatements(s);
+  const stmtById = new Map(statements.map((st) => [st.account_id, st]));
+
+  for (const acc of s.accounts) {
+    if (acc.type !== "credit_card" || typeof acc.cutoff_day !== "number") continue;
+    const cutoff = monthDayClamped(year, monthIndex, acc.cutoff_day);
+    events.push({
+      id: `card-cutoff-${acc.id}-${cutoff}`,
+      date: cutoff,
+      kind: "card_cutoff",
+      direction: "info",
+      title: `Corte ${acc.name}`,
+      subtitle: "Cierre de ciclo de tarjeta",
+      amount: null,
+      currency: acc.currency || defaultCurrency,
+      source_id: acc.id,
+    });
+
+    if (typeof acc.grace_days === "number") {
+      const prevCutoff = monthDayClamped(year, monthIndex - 1, acc.cutoff_day);
+      for (const baseCutoff of [prevCutoff, cutoff]) {
+        const due = addDaysIso(baseCutoff, acc.grace_days);
+        if (due.startsWith(monthPrefix)) {
+          const st = stmtById.get(acc.id);
+          events.push({
+            id: `card-due-${acc.id}-${due}`,
+            date: due,
+            kind: "card_due",
+            direction: "out",
+            title: `Pago ${acc.name}`,
+            subtitle: "Fecha límite sin intereses",
+            amount: st ? st.payment_no_interest : acc.balance,
+            currency: acc.currency || defaultCurrency,
+            source_id: acc.id,
+          });
+        }
+      }
+    }
+  }
+
+  const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
+  const MAX_STEPS = 400;
+
+  for (const rec of s.recurring) {
+    if (!rec.is_active) continue;
+    if (!isoDateRe.test(rec.next_date)) continue;
+    const dates: string[] = [];
+    const anchorDay = Number(rec.next_date.split("-")[2]) || 1;
+    const anchorMonth = Number(rec.next_date.split("-")[1]) || 1;
+
+    if (rec.frequency === "monthly") {
+      dates.push(monthDayClamped(year, monthIndex, anchorDay));
+    } else if (rec.frequency === "yearly") {
+      if (anchorMonth === month) dates.push(monthDayClamped(year, monthIndex, anchorDay));
+    } else {
+      const step = rec.frequency === "weekly" ? 7 : 14;
+      let cursor = rec.next_date;
+      let steps = 0;
+      while (cursor > monthStart && steps < MAX_STEPS) {
+        const next = addDaysIso(cursor, -step);
+        if (!isoDateRe.test(next) || next >= cursor) break;
+        cursor = next;
+        steps += 1;
+      }
+      steps = 0;
+      while (cursor <= monthEnd && steps < MAX_STEPS) {
+        if (cursor >= monthStart) dates.push(cursor);
+        const next = addDaysIso(cursor, step);
+        if (!isoDateRe.test(next) || next <= cursor) break;
+        cursor = next;
+        steps += 1;
+      }
+    }
+
+    for (const dt of dates) {
+      events.push({
+        id: `rec-${rec.id}-${dt}`,
+        date: dt,
+        kind: rec.kind === "income" ? "recurring_income" : "recurring_expense",
+        direction: rec.kind === "income" ? "in" : "out",
+        title: rec.description,
+        subtitle: rec.account_name ? `${rec.category} · ${rec.account_name}` : rec.category,
+        amount: rec.amount,
+        currency: defaultCurrency,
+        source_id: rec.id,
+      });
+    }
+  }
+
+  const unscheduled_debts: {
+    id: string;
+    creditor: string;
+    monthly_payment: number;
+    due_date: string;
+  }[] = [];
+
+  for (const debt of s.debts) {
+    if (debt.remaining_amount <= 0) continue;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(debt.due_date)) {
+      const day = Number(debt.due_date.split("-")[2]) || 1;
+      const dt = monthDayClamped(year, monthIndex, day);
+      events.push({
+        id: `debt-${debt.id}-${dt}`,
+        date: dt,
+        kind: "debt_due",
+        direction: "out",
+        title: debt.creditor,
+        subtitle: "Cuota mensual de deuda",
+        amount: debt.monthly_payment,
+        currency: defaultCurrency,
+        source_id: debt.id,
+      });
+    } else {
+      unscheduled_debts.push({
+        id: debt.id,
+        creditor: debt.creditor,
+        monthly_payment: debt.monthly_payment,
+        due_date: debt.due_date,
+      });
+    }
+  }
+
+  events.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+
+  const expected_expenses = Math.round(
+    events
+      .filter((e) => e.direction === "out" && typeof e.amount === "number")
+      .reduce((sum, e) => sum + (e.amount || 0), 0) * 100
+  ) / 100;
+  const expected_incomes = Math.round(
+    events
+      .filter((e) => e.direction === "in" && typeof e.amount === "number")
+      .reduce((sum, e) => sum + (e.amount || 0), 0) * 100
+  ) / 100;
+
+  return {
+    year,
+    month,
+    events,
+    unscheduled_debts,
+    totals: {
+      expected_expenses,
+      expected_incomes,
+      net: Math.round((expected_incomes - expected_expenses) * 100) / 100,
+    },
+  };
+}
+
 /** Resuelve peticiones de la API contra el store en memoria mientras el modo demo está activo. */
 export function handleDemoRequest(
   path: string,
@@ -1028,6 +1272,15 @@ export function handleDemoRequest(
   }
 
   // Accounts
+  if (cleanPath === "/accounts/card-statements" && upper === "GET") {
+    return computeDemoCardStatements(s);
+  }
+  if (cleanPath === "/planning/calendar" && upper === "GET") {
+    const now = new Date();
+    const year = Math.max(2000, Math.min(2100, Math.trunc(asNumber(params.get("year"), now.getFullYear()))));
+    const month = Math.max(1, Math.min(12, Math.trunc(asNumber(params.get("month"), now.getMonth() + 1))));
+    return computeDemoPlanningCalendar(s, year, month);
+  }
   if (cleanPath === "/accounts") {
     if (upper === "GET") return clone(s.accounts);
     if (upper === "POST") {

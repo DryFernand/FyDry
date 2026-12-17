@@ -18,7 +18,7 @@ from app.services import gmail
 from app.services.categories import ensure_categories
 from app.services.ledger import money, budget_period, resolve_account, LIABILITY_TYPES
 from app.services.merchant_rules import find_merchant_rule
-from app.services.notify import add_once as _add_once, send_pending_push
+from app.services.notify import add_once as _add_once, ensure_monthly_summary, send_pending_push
 from app.schemas.financial import (
     MAX_AMOUNT,
     parse_flexible_date,
@@ -557,6 +557,9 @@ def check_financial_alerts(
             emit(f"alert-budget80-{b.id}", f"📊 Presupuesto al {pct:.0f}%: {b.category}",
                  f"Has consumido {spent:,.2f} de tu límite de {allocated:,.2f} ({pct:.0f}%).",
                  "budget", {"budget_id": b.id, "category": b.category, "spent": float(spent), "allocated": float(allocated)})
+
+    if 1 <= today.day <= 5:
+        ensure_monthly_summary(db, current_user, today)
 
     db.commit()
     send_pending_push(db, current_user)

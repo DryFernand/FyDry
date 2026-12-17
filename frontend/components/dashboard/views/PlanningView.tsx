@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Wallet, HeartPulse, Coffee, Repeat, Target, Plus, Trash2, Pause, Play, X } from "lucide-react";
+import { Wallet, HeartPulse, Coffee, Repeat, Target, Plus, Trash2, Pause, Play, X, Calendar } from "lucide-react";
 import {
   fetchInsightsApi,
   fetchRecurringApi,
@@ -22,6 +22,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import type { AccountItem, GoalItem, InsightsData, RecurringFrequency, RecurringItem } from "../types";
 import { useEscapeKey } from "../ConfirmDialog";
 import ScreenSkeleton from "../ScreenSkeleton";
+import PaymentCalendar from "../PaymentCalendar";
 import MoneyInput from "@/components/ui/MoneyInput";
 
 const card = "bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs";
@@ -64,6 +65,7 @@ export default function PlanningView() {
   const [showGoalForm, setShowGoalForm] = useState(false);
   const [contribution, setContribution] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [activeSubTab, setActiveSubTab] = useState<"overview" | "calendar">("overview");
 
   useEscapeKey(showRecForm, () => setShowRecForm(false));
   useEscapeKey(showGoalForm, () => setShowGoalForm(false));
@@ -170,15 +172,48 @@ export default function PlanningView() {
 
   return (
     <div className="space-y-6">
-      <div className={`${card} sm:p-6`}>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-950">{tr("Plan y Metas", "Plan & Goals")}</h1>
-        <p className="text-xs text-zinc-500 mt-1">
-          {tr(
-            "Cuánto puedes gastar hoy, tus gastos fijos, suscripciones y metas de ahorro.",
-            "How much you can spend today, your fixed costs, subscriptions and savings goals."
-          )}
-        </p>
+      <div className={`${card} sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-950">{tr("Plan y Metas", "Plan & Goals")}</h1>
+          <p className="text-xs text-zinc-500 mt-1">
+            {tr(
+              "Cuánto puedes gastar hoy, tus gastos fijos, suscripciones y metas de ahorro.",
+              "How much you can spend today, your fixed costs, subscriptions and savings goals."
+            )}
+          </p>
+        </div>
+        <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-zinc-100 border border-zinc-200/70 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setActiveSubTab("overview")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              activeSubTab === "overview"
+                ? "bg-white text-zinc-950 shadow-2xs"
+                : "text-zinc-500 hover:text-zinc-900"
+            }`}
+          >
+            <Target className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{tr("Resumen", "Overview")}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubTab("calendar")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              activeSubTab === "calendar"
+                ? "bg-white text-zinc-950 shadow-2xs"
+                : "text-zinc-500 hover:text-zinc-900"
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{tr("Calendario", "Calendar")}</span>
+          </button>
+        </div>
       </div>
+
+      {activeSubTab === "calendar" ? (
+        <PaymentCalendar currency={currency} />
+      ) : (
+        <>
 
       {error && (
         <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200/80 text-red-700 text-xs">
@@ -405,6 +440,8 @@ export default function PlanningView() {
           </div>
         )}
       </section>
+        </>
+      )}
 
       <AnimatePresence>
         {showRecForm && (

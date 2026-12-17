@@ -59,6 +59,7 @@ import {
 } from "@/lib/api";
 import { currencySymbol, formatMoney, parseAmount } from "@/lib/money";
 import ConfirmDialog, { useEscapeKey } from "../ConfirmDialog";
+import BudgetSuggestionModal from "../BudgetSuggestionModal";
 import MoneyInput from "@/components/ui/MoneyInput";
 import ScreenSkeleton from "../ScreenSkeleton";
 
@@ -117,6 +118,7 @@ export default function BudgetView() {
   const [movements, setMovements] = useState<MovementItem[]>([]);
   const budgetCurrency = accounts[0]?.currency || "DOP";
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSuggestionOpen, setIsSuggestionOpen] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   useEscapeKey(isModalOpen, () => setIsModalOpen(false));
   const [editingBudget, setEditingBudget] = useState<BudgetItem | null>(null);
@@ -750,6 +752,15 @@ export default function BudgetView() {
 
           <button
             type="button"
+            onClick={() => setIsSuggestionOpen(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200/80 transition-all font-semibold text-xs shadow-2xs cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 text-emerald-600" />
+            <span>{language === "es" ? "Sugerir 50/30/20" : "Suggest 50/30/20"}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={openCreateModal}
             className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-700 text-white hover:bg-emerald-800 transition-all font-semibold text-xs shadow-xs cursor-pointer"
           >
@@ -1246,6 +1257,15 @@ export default function BudgetView() {
           </div>
         )}
       </AnimatePresence>
+
+      <BudgetSuggestionModal
+        open={isSuggestionOpen}
+        onClose={() => setIsSuggestionOpen(false)}
+        categories={EXPENSE_CATEGORIES}
+        existingBudgets={budgets}
+        currency={budgetCurrency}
+        onApplied={loadData}
+      />
 
       <ConfirmDialog
         open={pendingDeleteId !== null}

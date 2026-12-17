@@ -12,6 +12,7 @@ from app.models.financial import Account, Expense, Income, Movement, Budget, Deb
 from app.models.planning import RecurringTransaction, SavingsGoal
 from app.services.ledger import money, get_account, resolve_account, apply_delta, ensure_funds, ensure_can_receive, LIABILITY_TYPES
 from app.services.categories import category_name
+from app.services.cards import compute_card_statements
 from app.services.merchant_rules import upsert_merchant_rule
 from app.schemas.financial import (
     AccountCreate,
@@ -76,6 +77,15 @@ def get_accounts(
 ):
     """Retrieve all accounts owned by the user."""
     return db.query(Account).filter(Account.user_id == current_user.id).order_by(Account.created_at).all()
+
+
+@router.get("/accounts/card-statements")
+def get_card_statements(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Calcula fecha de corte, vencimiento y pago para no generar intereses de las tarjetas de crédito."""
+    return compute_card_statements(db, current_user.id, date.today())
 
 
 @router.post("/accounts", response_model=AccountResponse, status_code=status.HTTP_201_CREATED)

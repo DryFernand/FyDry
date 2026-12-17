@@ -13,7 +13,7 @@ from app.core.sentry import capture_exception
 from app.models.financial import EmailIntegration
 from app.models.push import PushSubscription
 from app.models.user import User
-from app.services.notify import add_once, send_pending_push, weekly_summary
+from app.services.notify import add_once, ensure_monthly_summary, send_pending_push, weekly_summary
 
 router = APIRouter()
 RD_OFFSET = timedelta(hours=-4)  # República Dominicana: UTC-4 todo el año
@@ -45,6 +45,8 @@ def run_daily_for_user(db: Session, user: User, today: date) -> None:
             add_once(db, user_id=user.id, title=title, message=message, source="system", target_type="budget",
                      draft_data="{}", email_message_id=key)
             db.commit()
+    if today.day == 1 and ensure_monthly_summary(db, user, today):
+        db.commit()
     send_pending_push(db, user)
 
 

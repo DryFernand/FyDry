@@ -1,5 +1,27 @@
 # Registro de Cambios y Documentación del Proyecto (Documentatio.md)
 
+## [2026-12-17] - Fase 3: Inteligencia diaria (tarjetas sin intereses, presupuesto 50/30/20, calendario mensual y resumen de Camila)
+
+### Resumen
+Se completó la Fase 3 del plan sin migraciones de base de datos: cálculo del pago estimado para no generar intereses en tarjetas de crédito, sugerencia de presupuesto 50/30/20 con vista previa editable, calendario de pagos mensual integrado en `Planificación` y resumen mensual automático de Camila (día 1 en cron + fallback días 1–5 al abrir el panel).
+
+### Cambios Realizados:
+- **Backend**:
+  - `backend/app/services/cards.py` y `backend/app/api/v1/endpoints/financial.py`: `GET /api/v1/accounts/card-statements` calculando último/próximo corte, fecha límite (`due_date` o `null` si `grace_days` es `null`) y `payment_no_interest = max(0, min(balance, balance - post_charges + post_cashback))` con manejo de meses cortos.
+  - `backend/app/api/v1/endpoints/planning.py`: `GET /api/v1/planning/calendar?year=&month=` unificando cortes/pagos de tarjetas (mes anterior y actual), recurrentes proyectados (tope 400 pasos) y deudas (parseo seguro de ISO, «fin de mes» y día numérico; el resto en `unscheduled_debts`), más `totals`.
+  - `backend/app/services/notify.py`, `backend/app/api/v1/endpoints/cron.py` y `backend/app/api/v1/endpoints/notifications.py`: `build_monthly_summary` y `ensure_monthly_summary` (idempotente con clave `monthly-summary-YYYY-MM`, día 1 en `cron_daily` y días 1–5 en `check_financial_alerts` para usuarios sin push). Usa `mkey.title()[:40]` (sin descripciones crudas/PII), reescritura IA opcional (solo `https://`, timeout 4s, roles `system`/`user` separados contra prompt injection, descarte de respuestas con URLs y fallback determinista).
+  - `backend/tests/check_phase3.py`: cobertura de `card-statements`, `planning/calendar`, `ensure_monthly_summary` y aislamiento multi-usuario.
+- **Frontend**:
+  - `frontend/lib/budget503020.ts`, `frontend/lib/budget503020.check.mjs`, `frontend/components/dashboard/BudgetSuggestionModal.tsx` y `frontend/components/dashboard/views/BudgetView.tsx`: distribución 50/30/20 con cota `MAX_SAFE_INCOME = 1e12`, suma exacta en centavos, modal ES/EN editable precargado con ingresos del mes, checkbox «Reemplazar presupuestos existentes» desmarcado por defecto (reiniciado al cerrar/abrir) y guarda `if (saving) return`.
+  - `frontend/components/dashboard/PaymentCalendar.tsx` y `frontend/components/dashboard/views/PlanningView.tsx`: sub-pestaña «Calendario» (cuadrícula en escritorio, agenda en móvil, KPIs, detalle por día, `unscheduled_debts`, `reqIdRef` y rango `2000..2100`).
+  - `frontend/components/dashboard/views/AccountsView.tsx` y `frontend/components/dashboard/AccountDetailModal.tsx`: visualización de «Pago para no generar intereses», fecha de corte/límite y nota estimativa.
+  - `frontend/lib/api.ts` y `frontend/lib/demo.ts`: clientes HTTP y cálculo en memoria para `/demo` (con validación ISO y tope `MAX_STEPS = 400` en `computeDemoPlanningCalendar`).
+- **Auditoría**:
+  - `security-agent`: LUZ VERDE (tras cambiar `labels[mkey]` a `mkey.title()[:40]`, separar `system`/`user`, filtrar URLs y exigir `https://` en `_rewrite_summary_with_ai`, acotar bucles `while` en `demo.ts`, reiniciar `replaceExisting` y añadir `reqIdRef`).
+  - `qa-agent`: LUZ VERDE (12/12 `check_*.py`, 5/5 `*.check.mjs`, `tsc --noEmit` y `npm run build` con 17/17 páginas; cero migraciones nuevas).
+
+---
+
 ## [2026-12-17] - Fase 2: Fricción cero y retención (atajo PWA, búsqueda Ctrl+K, aprobación 1-toque y reglas por comercio)
 
 ### Resumen

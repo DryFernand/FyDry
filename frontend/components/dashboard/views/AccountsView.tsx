@@ -19,6 +19,8 @@ import {
   createAccountApi,
   updateAccountApi,
   deleteAccountApi,
+  fetchCardStatementsApi,
+  type CardStatementItem,
 } from "@/lib/api";
 import { currencySymbol, formatMoney, parseAmount } from "@/lib/money";
 import ConfirmDialog, { useEscapeKey } from "../ConfirmDialog";
@@ -30,9 +32,11 @@ import ScreenSkeleton from "../ScreenSkeleton";
 type AccountType = "bank" | "credit_card" | "debit_card" | "card" | "wallet" | "cash" | "savings";
 
 export default function AccountsView() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const isEn = language === "en";
   const [loading, setLoading] = useState(true);
   const [accounts, setAccounts] = useState<AccountItem[]>([]);
+  const [statementsByAccount, setStatementsByAccount] = useState<Record<string, CardStatementItem>>({});
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<AccountItem | null>(null);
   const [detailAccount, setDetailAccount] = useState<AccountItem | null>(null);
@@ -54,8 +58,16 @@ export default function AccountsView() {
   useEscapeKey(isModalOpen, () => setIsModalOpen(false));
 
   const loadAccounts = async () => {
-    const data = await fetchAccountsApi();
+    const [data, statements] = await Promise.all([
+      fetchAccountsApi(),
+      fetchCardStatementsApi().catch(() => [] as CardStatementItem[]),
+    ]);
     setAccounts(data);
+    const map: Record<string, CardStatementItem> = {};
+    for (const st of statements) {
+      map[st.account_id] = st;
+    }
+    setStatementsByAccount(map);
   };
 
   useEffect(() => {
@@ -282,9 +294,41 @@ export default function AccountsView() {
 
       {/* Account Items List */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {accounts.map((acc) => (
-          <AccountCard key={acc.id} acc={acc} onClick={() => setDetailAccount(acc)} />
-        ))}
+        {accounts.map((acc) => {
+          const stmt = acc.type === "credit_card" ? statementsByAccount[acc.id] : undefined;
+          return (
+            <div key={acc.id} className="space-y-2">
+              <AccountCard acc={acc} onClick={() => setDetailAccount(acc)} />
+              {stmt && (
+                <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200/80 px-3.5 py-2.5 space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-emerald-950">
+                      {isEn ? "Payment to avoid interest" : "Pago para no generar intereses"}
+                    </span>
+                    <span className="font-bold text-emerald-800 shrink-0">
+                      {formatMoney(stmt.payment_no_interest, stmt.currency || acc.currency)}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[10px] text-emerald-900/75">
+                    <span>
+                      {isEn ? "Cutoff:" : "Corte:"} {stmt.next_cutoff_date}
+                    </span>
+                    {stmt.due_date && (
+                      <span>
+                        {isEn ? "Due:" : "Límite:"} {stmt.due_date}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-zinc-500">
+                    {isEn
+                      ? "Estimated based on transactions recorded in FyDry"
+                      : "Estimado según los movimientos registrados en FyDry"}
+                  </p>
+                </div>
+              )}
+            </div>
+          );
+        })}
 
         {accounts.length === 0 && (
           <div className="col-span-full bg-white p-12 rounded-3xl border border-zinc-200 text-center space-y-3">
@@ -309,6 +353,7 @@ export default function AccountsView() {
       {detailAccount && (
         <AccountDetailModal
           acc={detailAccount}
+          statement={statementsByAccount[detailAccount.id] ?? null}
           onClose={() => setDetailAccount(null)}
           onEdit={(a) => { setDetailAccount(null); openEditModal(a); }}
         />

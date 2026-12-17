@@ -5,8 +5,15 @@ import { motion } from "motion/react";
 import { X, Edit3, ArrowUpRight, ArrowDownLeft } from "lucide-react";
 import type { AccountItem } from "./types";
 import { formatMoney } from "@/lib/money";
-import { fetchTransactionsApi, fetchMovementsApi, fetchUserSettingsApi } from "@/lib/api";
+import {
+  fetchTransactionsApi,
+  fetchMovementsApi,
+  fetchUserSettingsApi,
+  fetchCardStatementsApi,
+  type CardStatementItem,
+} from "@/lib/api";
 import { getCycleRange, formatCycleLabel } from "@/lib/cycle";
+import { useLanguage } from "@/context/LanguageContext";
 import { useEscapeKey } from "./ConfirmDialog";
 import AccountCard from "./AccountCard";
 
@@ -20,27 +27,38 @@ interface Row {
 
 export default function AccountDetailModal({
   acc,
+  statement,
   onClose,
   onEdit,
 }: {
   acc: AccountItem;
+  statement?: CardStatementItem | null;
   onClose: () => void;
   onEdit: (acc: AccountItem) => void;
 }) {
+  const { language } = useLanguage();
+  const isEn = language === "en";
   const [rows, setRows] = useState<Row[]>([]);
   const [cycleLabel, setCycleLabel] = useState("");
+  const [fetchedStatement, setFetchedStatement] = useState<CardStatementItem | null>(null);
   const [loading, setLoading] = useState(true);
   useEscapeKey(true, onClose);
 
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [txs, moves, settings] = await Promise.all([
+      const [txs, moves, settings, statements] = await Promise.all([
         fetchTransactionsApi(),
         fetchMovementsApi(),
         fetchUserSettingsApi(),
+        acc.type === "credit_card" && statement === undefined
+          ? fetchCardStatementsApi().catch(() => [] as CardStatementItem[])
+          : Promise.resolve(null),
       ]);
       if (!alive) return;
+      if (statements) {
+        setFetchedStatement(statements.find((st) => st.account_id === acc.id) ?? null);
+      }
       const resetDay = settings?.budget_reset_day ?? 1;
       const { startDate, endDate } = getCycleRange(new Date(), resetDay);
       setCycleLabel(formatCycleLabel(startDate, endDate, resetDay));
@@ -67,9 +85,10 @@ export default function AccountDetailModal({
     return () => {
       alive = false;
     };
-  }, [acc.name]);
+  }, [acc.id, acc.name, acc.type, statement]);
 
   const isCredit = acc.type === "credit_card";
+  const activeStatement = statement !== undefined ? statement : fetchedStatement;
   const creditLimit = Number(acc.creditLimit) || 0;
   const overdraft = Number(acc.overdraftLimit) || 0;
   const minBalance = Number(acc.minBalance) || 0;
@@ -141,6 +160,39 @@ export default function AccountDetailModal({
               <div className="w-full h-2 rounded-full bg-zinc-100 overflow-hidden">
                 <div className={`h-full rounded-full ${acc.balance > creditLimit ? "bg-rose-500" : "bg-emerald-700"}`} style={{ width: `${Math.min(100, (acc.balance / creditLimit) * 100)}%` }} />
               </div>
+            </div>
+          )}
+
+          {/* Pago para no generar intereses */}
+          {isCredit && activeStatement && (
+            <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200/80 p-3.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-emerald-950">
+                  {isEn ? "Payment to avoid interest" : "Pago para no generar intereses"}
+                </span>
+                <span className="text-sm font-bold text-emerald-800 shrink-0">
+                  {formatMoney(activeStatement.payment_no_interest, activeStatement.currency || acc.currency)}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-[10px] text-emerald-900/80">
+                <div>
+                  {isEn ? "Last cutoff:" : "Último corte:"} {activeStatement.last_cutoff_date}
+                </div>
+                {activeStatement.due_date ? (
+                  <div className="text-right">
+                    {isEn ? "Due date:" : "Fecha límite:"} {activeStatement.due_date}
+                  </div>
+                ) : (
+                  <div className="text-right">
+                    {isEn ? "Next cutoff:" : "Próximo corte:"} {activeStatement.next_cutoff_date}
+                  </div>
+                )}
+              </div>
+              <p className="text-[10px] text-zinc-500">
+                {isEn
+                  ? "Estimated based on transactions recorded in FyDry"
+                  : "Estimado según los movimientos registrados en FyDry"}
+              </p>
             </div>
           )}
 

@@ -1,17 +1,19 @@
+import calendar
 import json
+import re
 from collections import Counter
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-from typing import List
+from typing import List, Optional, Tuple
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.api.v1.endpoints.financial import record_expense, record_income, _updates
 from app.core.database import get_db
-from app.models.financial import Account, Budget, Expense, Income, Movement
+from app.models.financial import Account, Budget, Debt, Expense, Income, Movement
 from app.models.planning import PlannerSnapshot, RecurringTransaction, SavingsGoal
 from app.models.user import User
 from app.schemas.planning import (
@@ -40,6 +42,7 @@ from app.services.insights import (
     period_savings,
     small_expenses,
 )
+from app.services.cards import compute_card_statements, day_in_month
 from app.services.ledger import LIABILITY_TYPES, budget_period, get_account, money
 from app.services.categories import category_name
 from app.services.notify import add_once, send_pending_push
@@ -364,3 +367,177 @@ def delete_plan(plan_id: str, db: Session = Depends(get_db), current_user: User 
     db.delete(_get_plan(db, current_user.id, plan_id))
     db.commit()
     return {"status": "success", "message": "Planificación eliminada."}
+
+
+# ==========================================
+# CALENDARIO DE PAGOS MENSUAL
+# ==========================================
+RD_OFFSET = timedelta(hours=-4)  # República Dominicana: UTC-4 todo el año
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_DAY_NUM_RE = re.compile(r"\b(\d{1,2})\b")
+_MAX_RECURRING_STEPS = 400
+
+
+def _parse_debt_due_date(raw: str, year: int, month: int, last_day: date) -> Tuple[str, Optional[date]]:
+    """Clasifica `due_date` de una deuda: 'scheduled' (con fecha en el mes), 'other_month' o 'unscheduled'."""
+    text = str(raw or "").strip().lower()
+    if not text:
+        return "unscheduled", None
+    if _ISO_DATE_RE.fullmatch(text):
+        try:
+            parsed = date.fromisoformat(text)
+        except ValueError:
+            return "unscheduled", None
+        return ("scheduled", parsed) if (parsed.year == year and parsed.month == month) else ("other_month", None)
+    if "fin de mes" in text or "end of month" in text:
+        return "scheduled", last_day
+    match = _DAY_NUM_RE.search(text)
+    if match:
+        day = int(match.group(1))
+        if 1 <= day <= 31:
+            return "scheduled", day_in_month(year, month, day)
+    return "unscheduled", None
+
+
+@router.get("/planning/calendar")
+def get_planning_calendar(
+    year: Optional[int] = Query(None, ge=2000, le=2100),
+    month: Optional[int] = Query(None, ge=1, le=12),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Unifica cortes/vencimientos de tarjetas, recurrentes activos y deudas del mes indicado."""
+    today_rd = (datetime.now(timezone.utc) + RD_OFFSET).date()
+    y = year if year is not None else today_rd.year
+    m = month if month is not None else today_rd.month
+    first_day = date(y, m, 1)
+    last_day = date(y, m, calendar.monthrange(y, m)[1])
+    prev_y, prev_m = (y - 1, 12) if m == 1 else (y, m - 1)
+
+    profile = current_user.profile
+    default_currency = (profile.preferred_currency if profile and profile.preferred_currency else "DOP")
+    accounts = db.query(Account).filter(Account.user_id == current_user.id).all()
+    acc_currency = {a.id: a.currency for a in accounts}
+    statements_by_acc = {s["account_id"]: s for s in compute_card_statements(db, current_user.id, today_rd)}
+
+    events: List[dict] = []
+
+    # 1. Tarjetas de crédito (corte y vencimiento)
+    for acc in accounts:
+        if acc.type != "credit_card" or acc.cutoff_day is None or not (1 <= acc.cutoff_day <= 31):
+            continue
+        cutoff_this = day_in_month(y, m, acc.cutoff_day)
+        events.append({
+            "id": f"card-cutoff-{acc.id}-{cutoff_this.isoformat()}",
+            "date": cutoff_this.isoformat(),
+            "kind": "card_cutoff",
+            "direction": "info",
+            "title": f"Corte {acc.name}",
+            "subtitle": f"Tarjeta · {acc.currency}",
+            "amount": None,
+            "currency": acc.currency,
+            "source_id": acc.id,
+        })
+        if acc.grace_days is not None:
+            cutoff_prev = day_in_month(prev_y, prev_m, acc.cutoff_day)
+            stmt = statements_by_acc.get(acc.id)
+            for cycle_cutoff in (cutoff_prev, cutoff_this):
+                due = cycle_cutoff + timedelta(days=acc.grace_days)
+                if first_day <= due <= last_day:
+                    if stmt and stmt["last_cutoff_date"] == cycle_cutoff.isoformat():
+                        due_amount = stmt["payment_no_interest"]
+                    else:
+                        due_amount = float(money(acc.balance))
+                    events.append({
+                        "id": f"card-due-{acc.id}-{due.isoformat()}",
+                        "date": due.isoformat(),
+                        "kind": "card_due",
+                        "direction": "out",
+                        "title": f"Pago {acc.name}",
+                        "subtitle": f"Tarjeta · {acc.currency}",
+                        "amount": due_amount,
+                        "currency": acc.currency,
+                        "source_id": acc.id,
+                    })
+
+    # 2. Transacciones recurrentes activas
+    recurring = db.query(RecurringTransaction).filter(
+        RecurringTransaction.user_id == current_user.id,
+        RecurringTransaction.is_active == True,  # noqa: E712
+    ).all()
+    for rec in recurring:
+        if rec.next_date > last_day:
+            continue
+        cur_date = rec.next_date
+        steps = 0
+        cur_code = acc_currency.get(rec.account_id) or default_currency
+        is_expense = rec.kind == "expense"
+        while cur_date <= last_day and steps < _MAX_RECURRING_STEPS:
+            if cur_date >= first_day:
+                events.append({
+                    "id": f"recurring-{rec.id}-{cur_date.isoformat()}",
+                    "date": cur_date.isoformat(),
+                    "kind": "recurring_expense" if is_expense else "recurring_income",
+                    "direction": "out" if is_expense else "in",
+                    "title": rec.description,
+                    "subtitle": f"{rec.category} · {rec.account_name or 'Sin cuenta'}",
+                    "amount": float(money(rec.amount)),
+                    "currency": cur_code,
+                    "source_id": rec.id,
+                })
+            nxt = next_occurrence(cur_date, rec.frequency)
+            if nxt <= cur_date:
+                break
+            cur_date = nxt
+            steps += 1
+
+    # 3. Deudas con saldo pendiente y cuota mensual
+    debts = db.query(Debt).filter(
+        Debt.user_id == current_user.id,
+        Debt.remaining_amount > 0,
+        Debt.monthly_payment > 0,
+    ).all()
+    unscheduled_debts: List[dict] = []
+    for debt in debts:
+        status_kind, due = _parse_debt_due_date(debt.due_date, y, m, last_day)
+        if status_kind == "scheduled" and due is not None:
+            events.append({
+                "id": f"debt-{debt.id}-{due.isoformat()}",
+                "date": due.isoformat(),
+                "kind": "debt_due",
+                "direction": "out",
+                "title": f"Cuota {debt.creditor}",
+                "subtitle": f"Deuda · {debt.type}",
+                "amount": float(money(debt.monthly_payment)),
+                "currency": default_currency,
+                "source_id": debt.id,
+            })
+        elif status_kind == "unscheduled":
+            unscheduled_debts.append({
+                "id": debt.id,
+                "creditor": debt.creditor,
+                "monthly_payment": float(money(debt.monthly_payment)),
+                "due_date": debt.due_date,
+            })
+
+    events.sort(key=lambda e: (e["date"], e["kind"], e["title"]))
+    expected_expenses = sum(
+        (Decimal(str(e["amount"])) for e in events if e["direction"] == "out" and e["amount"] is not None),
+        Decimal("0"),
+    )
+    expected_incomes = sum(
+        (Decimal(str(e["amount"])) for e in events if e["direction"] == "in" and e["amount"] is not None),
+        Decimal("0"),
+    )
+
+    return {
+        "year": y,
+        "month": m,
+        "events": events,
+        "unscheduled_debts": unscheduled_debts,
+        "totals": {
+            "expected_expenses": float(money(expected_expenses)),
+            "expected_incomes": float(money(expected_incomes)),
+            "net": float(money(expected_incomes - expected_expenses)),
+        },
+    }
