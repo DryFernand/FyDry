@@ -37,6 +37,7 @@ import SettingsModal from "./SettingsModal";
 import NotificationBell from "./NotificationBell";
 import QuickTransactionModal from "./QuickTransactionModal";
 import { apiRequest, checkFinancialAlertsApi, fetchEmailSyncStatusApi, postDueRecurringApi, scanEmailsNowApi } from "@/lib/api";
+import { enterDemoMode, exitDemoMode, isDemoMode } from "@/lib/demo";
 import { useLanguage } from "@/context/LanguageContext";
 import { syncPushSubscription } from "@/lib/pushNotifications";
 import AiAssistantChat from "@/components/ai/AiAssistantChat";
@@ -45,9 +46,22 @@ import CamilaGuidedTour from "@/components/ai/CamilaGuidedTour";
 const GMAIL_AUTOSCAN_KEY = "fydry_gmail_autoscan_at";
 const GMAIL_AUTOSCAN_EVERY_MS = 6 * 60 * 60 * 1000;
 
-export default function DashboardLayout() {
+interface DashboardLayoutProps {
+  demoMode?: boolean;
+}
+
+export default function DashboardLayout({ demoMode = false }: DashboardLayoutProps) {
   const router = useRouter();
   const { t, language } = useLanguage();
+  const isDemo = demoMode === true;
+
+  // Evita que un flag de demo residual en sessionStorage intercepte llamadas en /dashboard
+  useEffect(() => {
+    if (!isDemo && isDemoMode()) {
+      exitDemoMode();
+    }
+  }, [isDemo]);
+
   const [activeTab, setActiveTab] = useState<DashboardTab>("home");
   const [hideBottomBar, setHideBottomBar] = useState(false);
 
@@ -145,8 +159,9 @@ export default function DashboardLayout() {
 
   // Push: si este navegador ya estaba suscrito, se re-registra (renovaciones del navegador o cambio de cuenta)
   useEffect(() => {
+    if (isDemo) return;
     syncPushSubscription().catch((err) => console.warn("No se pudo sincronizar push:", err));
-  }, []);
+  }, [isDemo]);
 
   // Asienta gastos/ingresos recurrentes vencidos al abrir el dashboard
   useEffect(() => {
@@ -159,6 +174,7 @@ export default function DashboardLayout() {
 
   // Alertas bancarias de Gmail: escaneo en segundo plano al abrir el panel (como mucho cada 6 h) y justo al conectar
   useEffect(() => {
+    if (isDemo) return;
     const justConnected = new URLSearchParams(window.location.search).get("gmail") === "connected";
     if (justConnected) window.history.replaceState(null, "", window.location.pathname);
     const last = Number(localStorage.getItem(GMAIL_AUTOSCAN_KEY) || 0);
@@ -176,7 +192,7 @@ export default function DashboardLayout() {
       }
       if (found > 0) window.dispatchEvent(new Event("fydry_storage_updated"));
     })().catch((err) => console.warn("No se pudo revisar el correo:", err));
-  }, []);
+  }, [isDemo]);
 
   const clearAllSessionStorage = () => {
     if (typeof window === "undefined") return;
@@ -203,6 +219,21 @@ export default function DashboardLayout() {
   useEffect(() => {
     async function verifyAuth() {
       if (typeof window === "undefined") return;
+
+      if (isDemo) {
+        if (!isDemoMode()) enterDemoMode();
+        setCurrentUser({
+          id: "demo-user",
+          full_name: "Ana (Demo)",
+          email: "demo@fydry.app",
+        });
+        setIsLoadingAuth(false);
+        return;
+      }
+
+      if (isDemoMode()) {
+        exitDemoMode();
+      }
 
       const token = localStorage.getItem("fydry_access_token") || localStorage.getItem("fydry_token");
       if (!token) {
@@ -254,11 +285,11 @@ export default function DashboardLayout() {
     }
 
     verifyAuth();
-  }, [router]);
+  }, [router, isDemo]);
 
   // Recorrido guiado post-registro con Camila (se abre automáticamente al llegar del registro/onboarding si aún no se ha completado)
   useEffect(() => {
-    if (isLoadingAuth || typeof window === "undefined") return;
+    if (isLoadingAuth || typeof window === "undefined" || isDemo) return;
     const forceStart = localStorage.getItem("fydry_start_camila_tour") === "1";
     const globalDone = localStorage.getItem("fydry_camila_tour_done") === "1";
     const userDone =
@@ -267,10 +298,10 @@ export default function DashboardLayout() {
     if (forceStart || (!globalDone && !userDone)) {
       setIsTourOpen(true);
     }
-  }, [isLoadingAuth, currentUser?.id]);
+  }, [isLoadingAuth, currentUser?.id, isDemo]);
 
   const handleCloseTour = () => {
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && !isDemo) {
       localStorage.removeItem("fydry_start_camila_tour");
       localStorage.setItem("fydry_camila_tour_done", "1");
       if (currentUser?.id) {
@@ -280,7 +311,16 @@ export default function DashboardLayout() {
     setIsTourOpen(false);
   };
 
+  const handleExitDemo = (destination: "/" | "/register") => {
+    exitDemoMode();
+    router.push(destination);
+  };
+
   const handleLogout = () => {
+    if (isDemo) {
+      handleExitDemo("/");
+      return;
+    }
     clearAllSessionStorage();
     router.push("/login");
   };
@@ -540,6 +580,33 @@ export default function DashboardLayout() {
 
       {/* Main Content Area con md:pl-64 para que el contenido fluya con el scroll de la página de forma totalmente independiente */}
       <div className="flex-1 min-w-0 flex flex-col md:pl-64">
+        {isDemo && (
+          <div
+            role="status"
+            className="bg-amber-50 border-b border-amber-200/90 text-amber-950 px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs print:hidden"
+          >
+            <span className="font-medium">
+              Modo demo — Datos de ejemplo (los cambios no se guardan)
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleExitDemo("/register")}
+                className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold transition-colors cursor-pointer"
+              >
+                Crear cuenta gratis
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExitDemo("/")}
+                className="px-2.5 py-1 rounded-xl border border-amber-300 bg-white/80 hover:bg-white text-amber-950 font-semibold transition-colors cursor-pointer"
+              >
+                Salir
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Desktop Top Bar with NotificationBell & Quick Button */}
         <div className="hidden md:flex items-center justify-end px-6 lg:px-8 pt-6 pb-2 print:hidden">
           <div className="flex items-center gap-3">

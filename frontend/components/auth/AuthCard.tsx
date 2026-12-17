@@ -12,6 +12,7 @@ import ForgotPasswordForm from "./ForgotPasswordForm";
 import LockedAccountNotice from "./LockedAccountNotice";
 import { AuthView } from "./types";
 import { ShieldCheck } from "lucide-react";
+import { exitDemoMode, isDemoMode } from "@/lib/demo";
 
 interface AuthCardProps {
   initialView?: AuthView;
@@ -26,6 +27,9 @@ export default function AuthCard({ initialView = "login" }: AuthCardProps) {
   const MAX_ATTEMPTS = 5;
 
   useEffect(() => {
+    if (isDemoMode()) {
+      exitDemoMode();
+    }
     if (typeof window !== "undefined") {
       const token = localStorage.getItem("fydry_token");
       if (token) {

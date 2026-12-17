@@ -25,6 +25,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { sameCategory } from "@/lib/categories";
+import { isDemoMode } from "@/lib/demo";
 import { categoryNames, systemCategoryName, useCategories } from "@/lib/useCategories";
 import {
   createExpenseApi,
@@ -338,8 +339,15 @@ const QUICK_PROMPTS = [
 const INITIAL_GREETING =
   "Hola, soy Camila, tu asistente de bienestar financiero en FyDry. Estoy aquí para acompañarte a organizar tus gastos, revisar tus presupuestos o resolver inquietudes sobre tus finanzas con calma y claridad.\n\n¿En qué te gustaría que nos enfoquemos hoy?";
 
+const DEMO_REPLIES = [
+  "Con estos datos de ejemplo vas a buen ritmo este mes: tus ingresos cubren tus gastos fijos y aún tienes margen para ahorrar. Si creas tu cuenta gratis, podré revisar tus números reales y ayudarte a tomar decisiones con calma.",
+  "En este espacio de prueba tu presupuesto de Supermercado y Alimentación ya está al 85%, un buen momento para planificar la próxima compra. Crea tu cuenta gratis para activar alertas y conversar sobre tus propios presupuestos.",
+  "En el modo demo puedo mostrarte cómo se siente conversar conmigo, pero no consulto ni guardo información real. Crea tu cuenta gratis cuando quieras y registraremos tus gastos, ingresos y metas juntos.",
+];
+
 /** Restaura el historial guardado; las acciones que quedaron a medias se marcan como canceladas. */
 function loadStoredMessages(): ChatMessage[] | null {
+  if (isDemoMode()) return null;
   try {
     const raw = localStorage.getItem(CHAT_STORAGE_KEY);
     if (!raw) return null;
@@ -1058,6 +1066,7 @@ function MissingDetailsForm({
 
 export default function AiAssistantChat({ hidden = false }: { hidden?: boolean } = {}) {
   useCategories(); // carga las categorías del usuario que usa findClosestCategory al registrar
+  const startedInDemoRef = useRef(isDemoMode());
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1101,7 +1110,8 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
 
   // Inicializar preferencia de confirmación desde localStorage
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (isDemoMode()) startedInDemoRef.current = true;
+    if (typeof window !== "undefined" && !startedInDemoRef.current && !isDemoMode()) {
       const saved = localStorage.getItem("fydry_ai_confirm_actions");
       if (saved !== null) {
         setRequireConfirmation(saved === "true");
@@ -1111,7 +1121,7 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
 
   const handleToggleConfirmation = (checked: boolean) => {
     setRequireConfirmation(checked);
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && !startedInDemoRef.current && !isDemoMode()) {
       localStorage.setItem("fydry_ai_confirm_actions", String(checked));
     }
   };
@@ -1128,14 +1138,14 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
   // Historial persistente entre recargas (por navegador; se borra al cerrar sesión)
   const historyLoadedRef = useRef(false);
   useEffect(() => {
-    const stored = loadStoredMessages();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage solo existe en el cliente
+    if (isDemoMode()) startedInDemoRef.current = true;
+    const stored = startedInDemoRef.current ? null : loadStoredMessages();
     if (stored) setMessages(stored);
     historyLoadedRef.current = true;
   }, []);
 
   useEffect(() => {
-    if (!historyLoadedRef.current) return;
+    if (!historyLoadedRef.current || startedInDemoRef.current || isDemoMode()) return;
     try {
       localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages.slice(-MAX_STORED_MESSAGES)));
     } catch {
@@ -1147,6 +1157,7 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const abortTimeoutsRef = useRef<number[]>([]);
+  const demoReplyIndexRef = useRef(0);
 
   // Limpiar temporizadores pendientes si el componente se desmonta
   const clearPendingTimeouts = useCallback(() => {
@@ -1220,10 +1231,12 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
   // Reiniciar conversación al saludo inicial
   const handleClearChat = () => {
     clearPendingTimeouts();
-    try {
-      localStorage.removeItem(CHAT_STORAGE_KEY);
-    } catch {
-      // sin acceso a localStorage
+    if (!startedInDemoRef.current && !isDemoMode()) {
+      try {
+        localStorage.removeItem(CHAT_STORAGE_KEY);
+      } catch {
+        // sin acceso a localStorage
+      }
     }
     setIsTyping(false);
     setIsLoading(false);
@@ -1556,6 +1569,25 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
       setInputMessage("");
     }
     setIsLoading(true);
+
+    if (startedInDemoRef.current || isDemoMode()) {
+      const reply = DEMO_REPLIES[demoReplyIndexRef.current % DEMO_REPLIES.length];
+      demoReplyIndexRef.current += 1;
+      const tid = window.setTimeout(() => {
+        setIsLoading(false);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `assistant-demo-${Date.now()}`,
+            role: "assistant",
+            content: reply,
+            timestamp: new Date(),
+          },
+        ]);
+      }, 300);
+      abortTimeoutsRef.current.push(tid);
+      return;
+    }
 
     try {
       const token =

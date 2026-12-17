@@ -9,6 +9,8 @@ import FAQ from "@/components/FAQ";
 import CTASection from "@/components/CTASection";
 import Footer from "@/components/Footer";
 import Marquee from "@/components/landing/Marquee";
+import CompatibleBanks from "@/components/landing/CompatibleBanks";
+import AutoFillSection from "@/components/landing/AutoFillSection";
 import FeatureShowcase from "@/components/landing/FeatureShowcase";
 import { LandingMotion } from "@/components/landing/primitives";
 
@@ -26,8 +28,14 @@ export default function Home() {
           {/* 3. Cinta de funciones en movimiento */}
           <Marquee />
 
+          {/* 3b. Bancos compatibles en RD */}
+          <CompatibleBanks />
+
           {/* 4. Datos clave */}
           <StatsBar />
+
+          {/* 4b. Sección Se llena sola */}
+          <AutoFillSection />
 
           {/* 5. Recorrido con scroll por las pantallas de la app */}
           <FeatureShowcase />

@@ -36,10 +36,11 @@ export default function Footer() {
               Producto
             </div>
             <ul className="space-y-2">
-              <li><a href="#caracteristicas" className="hover:text-zinc-900 transition-colors">Características</a></li>
-              <li><a href="#simulador" className="hover:text-zinc-900 transition-colors">Simulador de Ahorro</a></li>
-              <li><a href="#precios" className="hover:text-zinc-900 transition-colors">Precios</a></li>
-              <li><a href="#comparativa" className="hover:text-zinc-900 transition-colors">Comparativa</a></li>
+              <li><Link href="/#caracteristicas" className="hover:text-zinc-900 transition-colors">Características</Link></li>
+              <li><Link href="/#simulador" className="hover:text-zinc-900 transition-colors">Simulador de Ahorro</Link></li>
+              <li><Link href="/#precios" className="hover:text-zinc-900 transition-colors">Precios</Link></li>
+              <li><Link href="/#comparativa" className="hover:text-zinc-900 transition-colors">Comparativa</Link></li>
+              <li><Link href="/demo" className="hover:text-zinc-900 transition-colors">Ver demo</Link></li>
             </ul>
           </div>
 
@@ -49,7 +50,11 @@ export default function Footer() {
               Recursos
             </div>
             <ul className="space-y-2">
-              <li><a href="#faq" className="hover:text-zinc-900 transition-colors">Preguntas Frecuentes</a></li>
+              <li><Link href="/#faq" className="hover:text-zinc-900 transition-colors">Preguntas Frecuentes</Link></li>
+              <li><Link href="/calculadoras" className="hover:text-zinc-900 transition-colors">Calculadoras</Link></li>
+              <li><Link href="/calculadoras/impuesto-dgii-015" className="hover:text-zinc-900 transition-colors">Impuesto DGII 0.15%</Link></li>
+              <li><Link href="/calculadoras/pago-minimo-tarjeta" className="hover:text-zinc-900 transition-colors">Pago mínimo tarjeta</Link></li>
+              <li><Link href="/calculadoras/cuota-prestamo" className="hover:text-zinc-900 transition-colors">Cuota de préstamo</Link></li>
               <li><a href="#" className="hover:text-zinc-900 transition-colors">Guía de Finanzas Zen</a></li>
               <li><a href="#" className="hover:text-zinc-900 transition-colors">Blog</a></li>
               <li><a href="#" className="hover:text-zinc-900 transition-colors">API Docs</a></li>

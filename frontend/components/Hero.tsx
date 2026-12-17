@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
 import {
   ArrowRight,
@@ -13,6 +14,7 @@ import {
   Sparkles,
   Zap,
   BellRing,
+  Play,
 } from "lucide-react";
 import { PhoneFrame, TiltCard, CountUp } from "./landing/primitives";
 import { PlanScreen } from "./landing/AppScreens";
@@ -125,7 +127,7 @@ export default function Hero() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.25, ease }}
-            className="mt-8 flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto"
+            className="mt-8 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 w-full sm:w-auto"
           >
             <motion.a
               whileHover={{ scale: 1.03, y: -1 }}
@@ -137,6 +139,13 @@ export default function Hero() {
               <span>Comenzar gratis hoy</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
             </motion.a>
+            <Link
+              href="/demo"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-medium text-sm shadow-sm transition-colors"
+            >
+              <Play className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+              <span>Ver demo</span>
+            </Link>
             <motion.a
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}

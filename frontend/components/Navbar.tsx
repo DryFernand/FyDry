@@ -33,37 +33,43 @@ export default function Navbar() {
         </Link>
 
         {/* Navigation Links */}
-        <nav className="hidden md:flex items-center gap-8 text-sm text-zinc-600">
-          <a
-            href="#caracteristicas"
+        <nav className="hidden md:flex items-center gap-6 lg:gap-8 text-sm text-zinc-600">
+          <Link
+            href="/#caracteristicas"
             className="hover:text-zinc-950 transition-colors duration-150"
           >
             Características
-          </a>
-          <a
-            href="#simulador"
+          </Link>
+          <Link
+            href="/#simulador"
             className="hover:text-zinc-950 transition-colors duration-150"
           >
             Simulador
-          </a>
-          <a
-            href="#comparativa"
+          </Link>
+          <Link
+            href="/calculadoras"
+            className="hover:text-zinc-950 transition-colors duration-150"
+          >
+            Calculadoras
+          </Link>
+          <Link
+            href="/#comparativa"
             className="hover:text-zinc-950 transition-colors duration-150"
           >
             Beneficios
-          </a>
-          <a
-            href="#precios"
+          </Link>
+          <Link
+            href="/#precios"
             className="hover:text-zinc-950 transition-colors duration-150"
           >
             Precios
-          </a>
-          <a
-            href="#faq"
+          </Link>
+          <Link
+            href="/#faq"
             className="hover:text-zinc-950 transition-colors duration-150"
           >
             FAQ
-          </a>
+          </Link>
         </nav>
 
         {/* Action Buttons */}
@@ -78,7 +84,7 @@ export default function Navbar() {
           <motion.a
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
-            href="#empezar"
+            href="/#empezar"
             className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium bg-zinc-900 hover:bg-emerald-800 text-white px-3 sm:px-4 py-2 rounded-lg shadow-sm transition-all duration-200"
           >
             <span>Probar Gratis</span>

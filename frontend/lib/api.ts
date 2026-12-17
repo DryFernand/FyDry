@@ -12,6 +12,20 @@ import {
 } from "@/components/dashboard/types";
 import { apiErrorMessage } from "@/lib/money";
 import type { CategoryItem } from "@/lib/categories";
+import { DemoRequestError, exitDemoMode, handleDemoRequest, isDemoMode } from "@/lib/demo";
+
+const PUBLIC_AUTH_PATHS = new Set([
+  "/auth/login",
+  "/auth/register",
+  "/auth/verify-email-otp",
+  "/auth/resend-otp",
+  "/auth/forgot-password",
+  "/auth/verify-reset-otp",
+  "/auth/reset-password",
+  "/auth/google",
+  "/auth/github",
+  "/onboarding/status",
+]);
 
 export const getApiBase = () => {
   if (typeof window !== "undefined") {
@@ -21,6 +35,29 @@ export const getApiBase = () => {
 };
 
 export async function apiRequest(endpoint: string, options: RequestInit = {}) {
+  const rawPath = (endpoint.startsWith("/") ? endpoint : `/${endpoint}`).split("?")[0];
+  const normalizedPath = rawPath.length > 1 && rawPath.endsWith("/") ? rawPath.slice(0, -1) : rawPath;
+  if (PUBLIC_AUTH_PATHS.has(normalizedPath)) {
+    if (isDemoMode()) exitDemoMode();
+  } else if (isDemoMode()) {
+    try {
+      let parsedBody: unknown = options.body;
+      if (typeof options.body === "string" && options.body.length > 0) {
+        try {
+          parsedBody = JSON.parse(options.body);
+        } catch {
+          parsedBody = options.body;
+        }
+      }
+      const data = handleDemoRequest(endpoint, options.method || "GET", parsedBody);
+      return { ok: true, status: 200, data, error: null };
+    } catch (err) {
+      const status = err instanceof DemoRequestError || err instanceof ApiError ? err.status : 403;
+      const error = err instanceof Error ? err.message : "Acción no disponible en modo demo.";
+      return { ok: false, status, data: null, error };
+    }
+  }
+
   const url = `${getApiBase()}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
   const defaultHeaders: Record<string, string> = {
     "Content-Type": "application/json",
@@ -66,6 +103,17 @@ export class ApiError extends Error {
 
 /** Petición autenticada que LANZA ApiError con el mensaje del backend si falla. Nunca simula éxito. */
 async function send<T = any>(path: string, method: string = "GET", body?: unknown): Promise<T> {
+  if (isDemoMode()) {
+    try {
+      return handleDemoRequest(path, method, body) as T;
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+      const status = err instanceof DemoRequestError ? err.status : 403;
+      const message = err instanceof Error ? err.message : "Acción no disponible en modo demo.";
+      throw new ApiError(message, status);
+    }
+  }
+
   const res = await fetch(`${getApiBase()}${path}`, {
     method,
     headers: getAuthHeaders(),
@@ -78,17 +126,18 @@ async function send<T = any>(path: string, method: string = "GET", body?: unknow
 
 /** Lectura con caché local de respaldo solo si la red falla (modo sin conexión). */
 async function readCached<T>(path: string, cacheKey: string | null, map: (d: any) => T): Promise<T[]> {
+  const demo = isDemoMode();
   try {
     const data = await send<any[]>(path);
     const items = data.map(map);
-    if (cacheKey && typeof window !== "undefined") {
+    if (!demo && cacheKey && typeof window !== "undefined") {
       localStorage.setItem(cacheKey, JSON.stringify(items));
     }
     return items;
   } catch (err) {
     console.warn(`No se pudo cargar ${path}:`, err);
   }
-  if (cacheKey && typeof window !== "undefined") {
+  if (!demo && cacheKey && typeof window !== "undefined") {
     const cached = localStorage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
   }
@@ -606,9 +655,10 @@ export interface UserSettingsData {
 }
 
 export async function fetchUserSettingsApi(): Promise<UserSettingsData | null> {
+  const demo = isDemoMode();
   try {
     const data = await send<UserSettingsData>("/auth/settings");
-    if (typeof window !== "undefined") {
+    if (!demo && typeof window !== "undefined") {
       localStorage.setItem("fydry_user_settings", JSON.stringify(data));
     }
     return data;
@@ -616,7 +666,7 @@ export async function fetchUserSettingsApi(): Promise<UserSettingsData | null> {
     console.warn("Backend unavailable, using cached settings:", err);
   }
 
-  if (typeof window !== "undefined") {
+  if (!demo && typeof window !== "undefined") {
     const cached = localStorage.getItem("fydry_user_settings");
     if (cached) return JSON.parse(cached);
   }
@@ -624,10 +674,13 @@ export async function fetchUserSettingsApi(): Promise<UserSettingsData | null> {
 }
 
 export async function updateUserSettingsApi(settings: Partial<UserSettingsData>): Promise<UserSettingsData | null> {
+  const demo = isDemoMode();
   try {
     const data = await send<UserSettingsData>("/auth/settings", "PUT", settings);
     if (typeof window !== "undefined") {
-      localStorage.setItem("fydry_user_settings", JSON.stringify(data));
+      if (!demo) {
+        localStorage.setItem("fydry_user_settings", JSON.stringify(data));
+      }
       window.dispatchEvent(new Event("fydry_storage_updated"));
     }
     return data;
@@ -638,6 +691,7 @@ export async function updateUserSettingsApi(settings: Partial<UserSettingsData>)
 }
 
 export async function resetUserDataApi(): Promise<boolean> {
+  if (isDemoMode()) return false;
   try {
     await send("/reset-data", "POST");
     if (typeof window !== "undefined") {
@@ -769,9 +823,10 @@ export async function scanEmailsNowApi(): Promise<EmailScanResult> {
 }
 
 export async function checkFinancialAlertsApi(): Promise<NotificationItem[]> {
+  const demo = isDemoMode();
   try {
     const items = (await send<any[]>("/notifications/check-alerts", "POST")).map(toNotification);
-    if (typeof window !== "undefined") {
+    if (!demo && typeof window !== "undefined") {
       localStorage.setItem("fydry_notifications", JSON.stringify(items));
     }
     return items;

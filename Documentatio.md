@@ -1,5 +1,31 @@
 # Registro de Cambios y Documentación del Proyecto (Documentatio.md)
 
+## [2026-12-17] - Fase 1: Landing y captación (Se llena sola, bancos RD, calculadoras SEO y modo demo)
+
+### Resumen
+Se implementó la Fase 1 del plan (100% frontend, sin cambios en backend ni base de datos): sección «Se llena sola» en la landing, franja de bancos compatibles en República Dominicana (sin testimonios ficticios), 3 calculadoras públicas optimizadas para SEO con `sitemap.xml` y `robots.txt`, y un modo demo interactivo en `/demo` con datos en memoria aislado de `localStorage` y de la API real.
+
+### Cambios Realizados:
+- **Landing («Se llena sola» y bancos compatibles)**:
+  - `frontend/components/landing/AutoFillSection.tsx`: sección con 3 tarjetas destacando alertas bancarias de Gmail, avisos push de corte/pago y Camila, con CTAs a `/register` y `/demo`.
+  - `frontend/components/landing/CompatibleBanks.tsx`: franja tipográfica con Banco Popular, BHD, Banreservas y Qik, con nota de compatibilidad mediante alertas de correo y propiedad de marcas. No se agregaron testimonios hasta contar con capturas/opiniones reales.
+  - `frontend/app/page.tsx`, `frontend/components/Navbar.tsx`, `frontend/components/Hero.tsx`, `frontend/components/Footer.tsx`: integración de ambas secciones, actualización de anclas `#...` a `/#...` para navegar desde `/calculadoras`, enlace a `/calculadoras` en `Navbar`/`Footer` y botón «Ver demo» (`/demo`) en `Hero` y `Footer` sin eliminar ningún elemento existente.
+- **Calculadoras públicas SEO**:
+  - `frontend/lib/calculators.ts` y `frontend/lib/calculators.check.mjs`: funciones puras para impuesto DGII 0.15%, pago mínimo de tarjeta y cuota de préstamo (amortización francesa con soporte de tasa 0%), con cotas seguras (`MAX_SAFE_AMOUNT = 1e12`, `MAX_ANNUAL_RATE_PCT = 1000`), manejo de `factor` no finito y pruebas unitarias ejecutables con Node ESM nativo.
+  - `frontend/components/calculators/{CalculatorShell,DgiiTaxCalculator,CardMinimumCalculator,LoanPaymentCalculator}.tsx`: componentes interactivos con CTA final a `/register` y `/demo`.
+  - `frontend/app/calculadoras/{page,impuesto-dgii-015/page,pago-minimo-tarjeta/page,cuota-prestamo/page}.tsx`: índice y 3 páginas con `metadata` SEO (`title`, `description`, `openGraph`, `alternates.canonical`).
+  - `frontend/app/sitemap.ts` y `frontend/app/robots.ts`: exposición de las 5 rutas públicas y exclusión de `/dashboard`, `/demo`, `/onboarding`, `/auth/` y `/api/`.
+- **Modo demo sin registro (`/demo`)**:
+  - `frontend/lib/demo.ts`: flag `fydry_demo_mode = "1"` en `sessionStorage` y store en memoria con dataset realista en RD$/US$ y fechas relativas al mes actual (cuentas, tarjeta, gastos, ingresos, traspasos, presupuestos, deudas, recurrentes, metas, notificaciones, plan, insights y settings).
+  - `frontend/app/demo/page.tsx` y `frontend/components/dashboard/DemoDashboard.tsx`: ruta `noindex` que activa el demo al montar y ejecuta `exitDemoMode()` al desmontar (compatible con React StrictMode).
+  - `frontend/lib/api.ts`: interceptación en `apiRequest` y `send` cuando el demo está activo, excluyendo `PUBLIC_AUTH_PATHS` (`/auth/*` y `/onboarding/status`) para no bloquear logins/registros tras volver atrás; omisión de escrituras/lecturas en `localStorage` y guarda explícita en `resetUserDataApi`.
+  - `frontend/components/dashboard/DashboardLayout.tsx`, `frontend/components/auth/AuthCard.tsx` y `frontend/components/ai/AiAssistantChat.tsx`: modo demo activado únicamente con `demoMode === true`, limpieza de flag residual en `/dashboard` y `AuthCard`, banner superior con botones «Crear cuenta gratis» y «Salir», omisión de push/Gmail/tour automático y logout sin borrar `localStorage`; en `AiAssistantChat`, respuestas locales de muestra (sin `/api/ai/chat`) protegidas con `startedInDemoRef`.
+- **Auditoría**:
+  - `security-agent`: LUZ VERDE (tras corregir fuga de estado `/demo` → `/auth/*` y `/dashboard`, y cotas contra `Infinity`/`NaN` en `calculators.ts`).
+  - `qa-agent`: LUZ VERDE (4/4 `*.check.mjs`, `tsc --noEmit`, ESLint sin errores nuevos, `npm run build` con 17/17 rutas y verificación de `robots.txt`/`sitemap.xml`).
+
+---
+
 ## [2026-12-17] - Fase 0: Cimientos técnicos (fechas en checks, CI en GitHub Actions y Sentry opcional)
 
 ### Resumen
