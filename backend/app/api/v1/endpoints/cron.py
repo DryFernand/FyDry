@@ -9,6 +9,7 @@ from app.api.v1.endpoints.notifications import check_financial_alerts, scan_emai
 from app.api.v1.endpoints.planning import post_due_recurring
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.sentry import capture_exception
 from app.models.financial import EmailIntegration
 from app.models.push import PushSubscription
 from app.models.user import User
@@ -64,5 +65,6 @@ def cron_daily(authorization: str = Header(""), db: Session = Depends(get_db)):
         except Exception as e:  # un usuario con datos raros no debe frenar a los demás
             db.rollback()
             failed += 1
+            capture_exception(e)
             print(f"[CRON] usuario {uid}: {type(e).__name__}: {str(e)[:200]}")
     return {"status": "success", "users": done, "failed": failed}

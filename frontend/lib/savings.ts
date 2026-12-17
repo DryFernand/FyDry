@@ -3,7 +3,7 @@
  * más los gastos registrados como ahorro/inversión. La tasa de ahorro se calcula sobre los ingresos.
  */
 import type { AccountItem, MovementItem, TransactionItem } from "../components/dashboard/types";
-import { SYSTEM_CATEGORY_DEFAULTS, sameCategory } from "@/lib/categories";
+import { SYSTEM_CATEGORY_DEFAULTS, sameCategory } from "./categories.ts";
 
 /** Categorías de ahorro por defecto; las pantallas pasan las del usuario, que pueden estar renombradas. */
 export const SAVINGS_CATEGORIES = [SYSTEM_CATEGORY_DEFAULTS.savings, SYSTEM_CATEGORY_DEFAULTS.investments];

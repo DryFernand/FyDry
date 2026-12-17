@@ -1,6 +1,6 @@
 import json
 from typing import Annotated, List, Union, Optional
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 DEV_JWT_SECRET = "fydry_dev_only_jwt_secret_no_usar_en_produccion"
@@ -82,6 +82,10 @@ class Settings(BaseSettings):
 
     # Vercel Cron envía "Authorization: Bearer <CRON_SECRET>" a la revisión diaria
     CRON_SECRET: str = ""
+
+    # Sentry (observabilidad opcional; vacío = desactivado)
+    SENTRY_DSN: str = ""
+    SENTRY_TRACES_SAMPLE_RATE: float = Field(default=0.05, ge=0.0, le=1.0)
 
     model_config = SettingsConfigDict(
         env_file=".env",

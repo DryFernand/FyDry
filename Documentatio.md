@@ -1,5 +1,33 @@
 # Registro de Cambios y Documentación del Proyecto (Documentatio.md)
 
+## [2026-12-17] - Fase 0: Cimientos técnicos (fechas en checks, CI en GitHub Actions y Sentry opcional)
+
+### Resumen
+Se completó la Fase 0 del plan de mejoras: corrección de las fechas fijas en `check_ledger.py` y del import relativo en `savings.ts` para que los checks corran en cualquier fecha y entorno, creación del workflow de CI en GitHub Actions, e integración opcional de Sentry en backend y frontend con filtrado de PII y datos financieros.
+
+### Cambios Realizados:
+- **Pruebas y resolución de módulos**:
+  - `backend/tests/check_ledger.py`: reemplazadas las fechas fijas `2026-10-*` por fechas relativas al mes actual (`month_start`, `today_iso`, `prev_day`) para que la alerta de presupuesto (`>= 80%`) y el filtro `from_date` funcionen cualquier día del año, incluido el día 1.
+  - `frontend/lib/savings.ts`: cambiado `from "@/lib/categories"` por `from "./categories.ts"` (misma convención que `planner.ts`) para que `node lib/savings.check.mjs` ejecute con ESM nativo en CI.
+- **CI en GitHub Actions**:
+  - `.github/workflows/ci.yml`: workflow para `push` y `pull_request` a `main` (más `workflow_dispatch`), con `permissions: contents: read`, `concurrency` con cancelación en curso y `persist-credentials: false`.
+  - Job `backend` (Python 3.12): instala `backend/requirements.txt` y ejecuta `tests/check_*.py`.
+  - Job `frontend` (Node 22): `npm ci`, `lib/*.check.mjs`, `npm run lint` (temporalmente con `continue-on-error: true` por 71 errores preexistentes ajenos a la Fase 0), `npx tsc --noEmit` y `npm run build`.
+- **Sentry opcional (inactivo sin DSN)**:
+  - `backend/requirements.txt`: agregado `sentry-sdk[fastapi]>=2.0.0,<3.0`.
+  - `backend/app/core/config.py`: agregados `SENTRY_DSN` y `SENTRY_TRACES_SAMPLE_RATE` (acotado a `0.0..1.0`, por defecto `0.05`).
+  - `backend/app/core/sentry.py`: `init_sentry()` con `send_default_pii=False` e `include_local_variables=False`, `capture_exception()` seguro, y limpieza en `_before_send`, `_before_breadcrumb` y `_before_send_transaction` (elimina `frame.vars`, descarta `HTTPException` `< 500`, filtra breadcrumbs SQL, usa allowlist mínima de headers, recorta query strings y redacta claves sensibles normalizadas sin `_`/`-` en `tags`, `extra` y `contexts`).
+  - `backend/app/main.py` y `backend/app/api/v1/endpoints/cron.py`: inicialización previa a `FastAPI()` y captura de excepciones inesperadas en `cron_daily`.
+  - `backend/.env.example` y `frontend/.env.local.example`: variables de Sentry documentadas y vacías/comentadas.
+  - `frontend/package.json` y `frontend/package-lock.json`: instalado `@sentry/nextjs@11.28.0`.
+  - `frontend/lib/sentry.ts`, `frontend/instrumentation.ts`, `frontend/instrumentation-client.ts`, `frontend/sentry.server.config.ts` y `frontend/sentry.edge.config.ts`: inicialización condicionada a DSN con `SENTRY_DATA_COLLECTION` tipado como `ExhaustiveDataCollection` (`frameContextLines: 0`), sin session replay, y scrubbing equivalente para errores, breadcrumbs y transacciones.
+  - `frontend/next.config.ts`: `withSentryConfig` desde `@sentry/nextjs/config` con `silent: true`, `telemetry: false`, `sourcemaps.disable: !process.env.SENTRY_AUTH_TOKEN` y `sourcemaps.delete: true`.
+- **Auditoría**:
+  - `security-agent`: LUZ VERDE (tras remediar `include_local_variables`, breadcrumbs, transacciones, `ExhaustiveDataCollection` y normalización/allowlist de claves y headers).
+  - `qa-agent`: LUZ VERDE (10/10 `check_*.py`, 3/3 `*.check.mjs`, `tsc --noEmit`, ESLint en archivos nuevos/tocados, `next build` y validación YAML de CI).
+
+---
+
 ## [2026-11-04] - Autenticación OAuth Google: Puente de Callback entre FyDry y FyDry Task
 
 ### Resumen

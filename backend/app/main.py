@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from app.core.config import settings
 from app.core.database import init_db
+from app.core.sentry import init_sentry
 from app.api.v1.router import api_router
 
 
@@ -15,6 +16,8 @@ async def lifespan(app: FastAPI):
     yield
     # Shutdown: Cleanup if needed
 
+
+init_sentry()
 
 _docs_enabled = not settings.is_production
 
