@@ -13,6 +13,18 @@ import {
 import { apiErrorMessage } from "@/lib/money";
 import type { CategoryItem } from "@/lib/categories";
 import { DemoRequestError, exitDemoMode, handleDemoRequest, isDemoMode } from "@/lib/demo";
+import {
+  enqueue,
+  flushQueue,
+  isNetworkError,
+  isOfflineId,
+  offlineId,
+  patchQueued,
+  readQueue,
+  removeQueued,
+  type QueueKind,
+  type QueuedItem,
+} from "@/lib/offlineQueue";
 
 const PUBLIC_AUTH_PATHS = new Set([
   "/auth/login",
@@ -124,6 +136,9 @@ async function send<T = any>(path: string, method: string = "GET", body?: unknow
   return data as T;
 }
 
+/** Momento de la última lectura exitosa del servidor (la franja sin conexión muestra "datos de hace X"). */
+export const LAST_ONLINE_KEY = "fydry_last_online";
+
 /** Lectura con caché local de respaldo solo si la red falla (modo sin conexión). */
 async function readCached<T>(path: string, cacheKey: string | null, map: (d: any) => T): Promise<T[]> {
   const demo = isDemoMode();
@@ -132,6 +147,7 @@ async function readCached<T>(path: string, cacheKey: string | null, map: (d: any
     const items = data.map(map);
     if (!demo && cacheKey && typeof window !== "undefined") {
       localStorage.setItem(cacheKey, JSON.stringify(items));
+      localStorage.setItem(LAST_ONLINE_KEY, String(Date.now()));
     }
     return items;
   } catch (err) {
@@ -311,35 +327,103 @@ const transactionPayload = (tx: Partial<TransactionItem>) => ({
   date: tx.date,
 });
 
+// ==========================================
+// SIN CONEXIÓN: crear se encola si no hay red; editar/borrar lo aún no enviado toca solo la cola
+// ==========================================
+const syncFields = (q: QueuedItem) => ({
+  id: offlineId(q.clientId),
+  createdAt: q.queuedAt,
+  syncStatus: q.error ? ("failed" as const) : ("pending" as const),
+  syncError: q.error,
+});
+
+/** Registros aún no enviados de un tipo, con la misma forma que los que vienen del backend. */
+function queuedAs<T>(kind: QueueKind, map: (d: Record<string, unknown>) => T): T[] {
+  if (isDemoMode()) return [];
+  return readQueue()
+    .filter((q) => q.kind === kind)
+    .reverse()
+    .map((q) => ({ ...map(q.body), ...syncFields(q) }));
+}
+
+// randomUUID solo existe en https/localhost; al probar desde el teléfono por la IP local se usa el respaldo
+const newClientId = () =>
+  typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(36)).join("")}`;
+
+async function createOrQueue<T>(
+  kind: QueueKind,
+  path: string,
+  body: Record<string, unknown>,
+  map: (d: Record<string, unknown>) => T
+): Promise<T> {
+  if (isDemoMode()) return map(await send<Record<string, unknown>>(path, "POST", body));
+  const payload = { ...body, client_id: newClientId() };
+  if (navigator.onLine !== false) {
+    try {
+      return map(await send<Record<string, unknown>>(path, "POST", payload));
+    } catch (err) {
+      if (!isNetworkError(err)) throw err; // rechazo real del backend: se muestra como siempre
+    }
+  }
+  const item: QueuedItem = { clientId: payload.client_id, kind, path, body: payload, queuedAt: new Date().toISOString() };
+  enqueue(item);
+  return { ...map(payload), ...syncFields(item) };
+}
+
+/** Envía lo registrado sin conexión. Devuelve cuántos se enviaron y cuántos rechazó el servidor. */
+export async function syncOfflineQueueApi(): Promise<{ sent: number; rejected: number }> {
+  if (isDemoMode()) return { sent: 0, rejected: 0 };
+  return flushQueue(async (item) => {
+    try {
+      await send(item.path, "POST", item.body);
+      return { outcome: "sent" };
+    } catch (err) {
+      // Sesión vencida, servidor caído o sin red: se reintenta más tarde sin marcarlo como fallido
+      if (!(err instanceof ApiError) || err.status === 401 || err.status === 408 || err.status === 429 || err.status >= 500) {
+        return { outcome: "retry-later" };
+      }
+      return { outcome: "rejected", message: err.message };
+    }
+  });
+}
+
 export async function fetchExpensesApi(): Promise<TransactionItem[]> {
-  return readCached("/expenses", "fydry_expenses", toTransaction("expense"));
+  const map = toTransaction("expense");
+  return [...queuedAs("expense", map), ...(await readCached("/expenses", "fydry_expenses", map))];
 }
 
 export async function createExpenseApi(exp: Omit<TransactionItem, "id" | "type">): Promise<TransactionItem> {
-  return toTransaction("expense")(await send("/expenses", "POST", transactionPayload(exp)));
+  return createOrQueue("expense", "/expenses", transactionPayload(exp), toTransaction("expense"));
 }
 
 export async function updateExpenseApi(id: string, exp: Partial<TransactionItem>): Promise<void> {
+  if (isOfflineId(id)) return patchQueued(id, transactionPayload(exp));
   await send(`/expenses/${id}`, "PUT", transactionPayload(exp));
 }
 
 export async function deleteExpenseApi(id: string): Promise<void> {
+  if (isOfflineId(id)) return removeQueued(id);
   await send(`/expenses/${id}`, "DELETE");
 }
 
 export async function fetchIncomesApi(): Promise<TransactionItem[]> {
-  return readCached("/incomes", "fydry_incomes", toTransaction("income"));
+  const map = toTransaction("income");
+  return [...queuedAs("income", map), ...(await readCached("/incomes", "fydry_incomes", map))];
 }
 
 export async function createIncomeApi(inc: Omit<TransactionItem, "id" | "type">): Promise<TransactionItem> {
-  return toTransaction("income")(await send("/incomes", "POST", transactionPayload(inc)));
+  return createOrQueue("income", "/incomes", transactionPayload(inc), toTransaction("income"));
 }
 
 export async function updateIncomeApi(id: string, inc: Partial<TransactionItem>): Promise<void> {
+  if (isOfflineId(id)) return patchQueued(id, transactionPayload(inc));
   await send(`/incomes/${id}`, "PUT", transactionPayload(inc));
 }
 
 export async function deleteIncomeApi(id: string): Promise<void> {
+  if (isOfflineId(id)) return removeQueued(id);
   await send(`/incomes/${id}`, "DELETE");
 }
 
@@ -360,20 +444,22 @@ const movementPayload = (mov: Partial<MovementItem>) => ({
 });
 
 export async function fetchMovementsApi(): Promise<MovementItem[]> {
-  return readCached("/movements", "fydry_movements", toMovement);
+  return [...queuedAs("movement", toMovement), ...(await readCached("/movements", "fydry_movements", toMovement))];
 }
 
 export async function createMovementApi(mov: Omit<MovementItem, "id">): Promise<MovementItem> {
-  return toMovement(await send("/movements", "POST", movementPayload(mov)));
+  return createOrQueue("movement", "/movements", movementPayload(mov), toMovement);
 }
 
 export const createTransferApi = createMovementApi;
 
 export async function updateMovementApi(id: string, mov: Partial<MovementItem>): Promise<void> {
+  if (isOfflineId(id)) return patchQueued(id, movementPayload(mov));
   await send(`/movements/${id}`, "PUT", movementPayload(mov));
 }
 
 export async function deleteMovementApi(id: string): Promise<void> {
+  if (isOfflineId(id)) return removeQueued(id);
   await send(`/movements/${id}`, "DELETE");
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import SyncBadge from "@/components/dashboard/SyncBadge";
 import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowUpRight,
@@ -681,6 +682,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
                       <span className="text-xs font-bold text-zinc-950 group-hover:text-zinc-700 truncate">
                         {inc.description}
                       </span>
+                      <SyncBadge item={inc} />
                       <Edit3 className="hidden sm:inline w-3 h-3 text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
                     </div>
                     <div className="text-[11px] text-zinc-400 flex items-center gap-1.5">

@@ -32,7 +32,10 @@ class Account(Base, TimestampMixin):
 
 class Expense(Base, TimestampMixin):
     __tablename__ = "expenses"
-    __table_args__ = (Index("ix_expenses_user_date", "user_id", "date"),)
+    __table_args__ = (
+        Index("ix_expenses_user_date", "user_id", "date"),
+        Index("uq_expenses_user_client", "user_id", "client_id", unique=True),
+    )
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -45,6 +48,8 @@ class Expense(Base, TimestampMixin):
     # Si el gasto es un abono a deuda, enlace para revertir el saldo pendiente al eliminarlo
     debt_id = Column(String(36), ForeignKey("debts.id", ondelete="SET NULL"), nullable=True, index=True)
     receipt_path = Column(String(500), nullable=True)
+    # Id que genera el teléfono al registrar sin conexión: reenviarlo no crea un duplicado
+    client_id = Column(String(64), nullable=True)
 
     user = relationship("User", backref="expenses")
     account = relationship("Account", backref="expenses")
@@ -52,7 +57,10 @@ class Expense(Base, TimestampMixin):
 
 class Income(Base, TimestampMixin):
     __tablename__ = "incomes"
-    __table_args__ = (Index("ix_incomes_user_date", "user_id", "date"),)
+    __table_args__ = (
+        Index("ix_incomes_user_date", "user_id", "date"),
+        Index("uq_incomes_user_client", "user_id", "client_id", unique=True),
+    )
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -62,6 +70,8 @@ class Income(Base, TimestampMixin):
     description = Column(String(255), nullable=False)
     amount = Column(Money, nullable=False)
     date = Column(Date, nullable=False)
+    # Id que genera el teléfono al registrar sin conexión: reenviarlo no crea un duplicado
+    client_id = Column(String(64), nullable=True)
 
     user = relationship("User", backref="incomes")
     account = relationship("Account", backref="incomes")
@@ -70,6 +80,7 @@ class Income(Base, TimestampMixin):
 class Movement(Base, TimestampMixin):
     """Transferencia de dinero entre dos cuentas (traspasos/movimientos internos) con soporte de impuesto/comisión."""
     __tablename__ = "movements"
+    __table_args__ = (Index("uq_movements_user_client", "user_id", "client_id", unique=True),)
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -86,6 +97,8 @@ class Movement(Base, TimestampMixin):
     date = Column(Date, nullable=False)
     # Si un traspaso a una cuenta de ahorro cuenta en el presupuesto "Ahorro Programado"
     affects_budget = Column(Boolean, default=True, server_default=true(), nullable=False)
+    # Id que genera el teléfono al registrar sin conexión: reenviarlo no crea un duplicado
+    client_id = Column(String(64), nullable=True)
 
     user = relationship("User", backref="movements")
 

@@ -4,6 +4,7 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -236,11 +237,32 @@ def create_expense(
     current_user: User = Depends(get_current_user),
 ):
     """Create a new expense and debit the amount from the chosen account."""
+    if dup := _sent_before(db, Expense, current_user.id, exp_in.client_id):
+        return dup
     expense = record_expense(db, current_user.id, exp_in.account_id, exp_in.account_name, exp_in.category,
                              exp_in.description, money(exp_in.amount), exp_in.date)
-    db.commit()
-    db.refresh(expense)
-    return expense
+    expense.client_id = exp_in.client_id
+    return _commit_once(db, Expense, current_user.id, expense)
+
+
+def _sent_before(db: Session, model, user_id: str, client_id: Optional[str]):
+    """Registro ya creado con ese client_id (la cola sin conexión reintentó tras un corte)."""
+    if not client_id:
+        return None
+    return db.query(model).filter(model.user_id == user_id, model.client_id == client_id).first()
+
+
+def _commit_once(db: Session, model, user_id: str, obj):
+    """Guarda; si un reenvío simultáneo del mismo registro ganó la carrera, devuelve ese en vez de duplicar."""
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if dup := _sent_before(db, model, user_id, obj.client_id):
+            return dup
+        raise
+    db.refresh(obj)
+    return obj
 
 
 def record_expense(db: Session, user_id: str, account_id, account_name, category, description, amount: Decimal, when: date) -> Expense:
@@ -500,11 +522,12 @@ def create_income(
     current_user: User = Depends(get_current_user),
 ):
     """Create a new income and credit the amount to the chosen account."""
+    if dup := _sent_before(db, Income, current_user.id, inc_in.client_id):
+        return dup
     income = record_income(db, current_user.id, inc_in.account_id, inc_in.account_name, inc_in.category,
                            inc_in.description, money(inc_in.amount), inc_in.date)
-    db.commit()
-    db.refresh(income)
-    return income
+    income.client_id = inc_in.client_id
+    return _commit_once(db, Income, current_user.id, income)
 
 
 @router.put("/incomes/{income_id}", response_model=IncomeResponse)
@@ -660,6 +683,8 @@ def create_movement(
     current_user: User = Depends(get_current_user),
 ):
     """Create a movement/transfer between two accounts with optional tax and currency conversion."""
+    if dup := _sent_before(db, Movement, current_user.id, mov_in.client_id):
+        return dup
     from_acc = get_account(db, current_user.id, mov_in.from_account_id, mov_in.from_account_name)
     to_acc = get_account(db, current_user.id, mov_in.to_account_id, mov_in.to_account_name)
     ensure_can_receive(to_acc, "traspasos")
@@ -676,12 +701,11 @@ def create_movement(
         description=mov_in.description or f"Traspaso de {from_name} a {to_name}",
         date=mov_in.date,
         affects_budget=mov_in.affects_budget,
+        client_id=mov_in.client_id,
     )
     _apply_movement(db, current_user.id, mov, from_acc, to_acc)
     db.add(mov)
-    db.commit()
-    db.refresh(mov)
-    return mov
+    return _commit_once(db, Movement, current_user.id, mov)
 
 
 @router.put("/movements/{mov_id}", response_model=MovementResponse)

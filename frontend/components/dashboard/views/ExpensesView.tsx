@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
+import SyncBadge from "@/components/dashboard/SyncBadge";
+import { isOfflineId } from "@/lib/offlineQueue";
 import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowDownRight,
@@ -360,6 +362,8 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
 
     const isSameAccountAsEditing =
       editingExpense &&
+      // Un gasto aún no enviado (sin conexión) no se ha cobrado: no hay nada que devolver al saldo
+      !isOfflineId(editingExpense.id) &&
       (editingExpense.account === selectedModalAccount.name ||
         editingExpense.account === selectedModalAccount.id);
 
@@ -524,7 +528,9 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
     // Validar fondos y margen de sobregiro contra la cuenta seleccionada
     if (selectedAcc) {
       const funds =
-        editingExpense && (editingExpense.accountId === selectedAcc.id || editingExpense.account === selectedAcc.name)
+        editingExpense &&
+        !isOfflineId(editingExpense.id) &&
+        (editingExpense.accountId === selectedAcc.id || editingExpense.account === selectedAcc.name)
           ? availableFunds(selectedAcc) + editingExpense.amount
           : availableFunds(selectedAcc);
 
@@ -889,6 +895,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
                       <span className="text-xs font-bold text-zinc-950 group-hover:text-zinc-700 truncate">
                         {exp.description}
                       </span>
+                      <SyncBadge item={exp} />
                       {exp.receiptPath && (
                         <Paperclip
                           className="w-3 h-3 text-emerald-700 shrink-0"
@@ -1148,7 +1155,8 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
                 )}
 
                 {/* Recibo / Factura (solo al editar un gasto existente) */}
-                {editingExpense && (
+                {/* Lo hecho sin conexión aún no existe en el servidor: el recibo se adjunta después de enviarlo */}
+                {editingExpense && !isOfflineId(editingExpense.id) && (
                   <div className="p-3.5 rounded-2xl border border-zinc-200/80 bg-zinc-50/60 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">

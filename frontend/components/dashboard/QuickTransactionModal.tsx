@@ -324,8 +324,9 @@ export default function QuickTransactionModal({
     setIsSubmitting(true);
 
     try {
+      let created: { syncStatus?: string } | undefined;
       if (type === "expense") {
-        await createExpenseApi({
+        created = await createExpenseApi({
           description: cleanDesc,
           amount: parsedAmount,
           category,
@@ -334,7 +335,7 @@ export default function QuickTransactionModal({
           date,
         });
       } else if (type === "income") {
-        await createIncomeApi({
+        created = await createIncomeApi({
           description: cleanDesc,
           amount: parsedAmount,
           category,
@@ -343,7 +344,7 @@ export default function QuickTransactionModal({
           date,
         });
       } else if (type === "transfer") {
-        await createTransferApi({
+        created = await createTransferApi({
           fromAccount: currentFromAccount,
           fromAccountId: fromAccObj?.id,
           toAccount: targetToAccount,
@@ -366,7 +367,13 @@ export default function QuickTransactionModal({
       }
 
       setSuccessMessage(
-        isEn ? "Transaction registered successfully!" : "¡Transacción registrada con éxito!"
+        created?.syncStatus === "pending"
+          ? isEn
+            ? "Saved offline. It will be sent when you're back online."
+            : "Guardado sin conexión. Se enviará solo al volver la señal."
+          : isEn
+          ? "Transaction registered successfully!"
+          : "¡Transacción registrada con éxito!"
       );
 
       setTimeout(() => {

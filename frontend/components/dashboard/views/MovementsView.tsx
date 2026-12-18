@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import SyncBadge from "@/components/dashboard/SyncBadge";
+import { isOfflineId } from "@/lib/offlineQueue";
 import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowLeftRight,
@@ -215,7 +217,7 @@ export default function MovementsView({ initialDraft, onClearDraft }: MovementsV
     if (fromAccObj) {
       // Al editar desde la misma cuenta, el traspaso anterior (monto + impuesto) se revierte primero.
       const funds =
-        editingMovement && editingMovement.fromAccount === fromAccObj.name
+        editingMovement && !isOfflineId(editingMovement.id) && editingMovement.fromAccount === fromAccObj.name
           ? availableFunds(fromAccObj) + editingMovement.amount + (editingMovement.taxAmount || 0)
           : availableFunds(fromAccObj);
       if (funds !== Infinity && parsedAmount + parsedTax > funds) {
@@ -533,6 +535,7 @@ export default function MovementsView({ initialDraft, onClearDraft }: MovementsV
                     <span className="text-xs font-bold text-zinc-950 group-hover:text-zinc-700 truncate">
                       {item.description}
                     </span>
+                    <SyncBadge item={item} />
                     <Edit3 className="hidden sm:inline w-3 h-3 text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
                   </div>
                   <div className="text-[11px] text-zinc-500 flex flex-wrap items-center gap-2 mt-0.5">

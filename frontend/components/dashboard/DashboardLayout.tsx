@@ -35,6 +35,8 @@ import CalculatorView from "./views/CalculatorView";
 import SettingsModal from "./SettingsModal";
 import NotificationBell from "./NotificationBell";
 import MobileNavCarousel from "./MobileNavCarousel";
+import OfflineStatus from "./OfflineStatus";
+import { clearMyQueue, readQueue } from "@/lib/offlineQueue";
 import QuickTransactionModal from "./QuickTransactionModal";
 import GlobalSearchModal from "./GlobalSearchModal";
 import AppLockScreen from "./AppLockScreen";
@@ -220,6 +222,7 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
       "fydry_user_settings",
       "fydry_ai_confirm_actions",
       "fydry_ai_chat_v1",
+      "fydry_last_online",
       GMAIL_AUTOSCAN_KEY,
     ];
     keysToRemove.forEach((k) => localStorage.removeItem(k));
@@ -375,6 +378,17 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
       handleExitDemo("/");
       return;
     }
+    const unsent = readQueue().length;
+    if (
+      unsent &&
+      !window.confirm(
+        `Tienes ${unsent} registro(s) hechos sin conexión que aún no se enviaron. Si cierras sesión se perderán. ¿Cerrar sesión igual?`
+      )
+    ) {
+      return;
+    }
+    clearMyQueue();
+    navigator.serviceWorker?.controller?.postMessage({ type: "clear-cache" });
     disableAppLock();
     clearAllSessionStorage();
     router.push("/login");
@@ -615,6 +629,8 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
             </div>
           </div>
         )}
+
+        <OfflineStatus disabled={isDemo} />
 
         {/* Desktop Top Bar with Search, Quick Button & NotificationBell */}
         <div className="hidden md:flex items-center justify-end px-6 lg:px-8 pt-6 pb-2 print:hidden">

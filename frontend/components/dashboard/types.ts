@@ -22,6 +22,9 @@ export interface TransactionItem {
   date: string;
   createdAt?: string;
   receiptPath?: string | null;
+  /** Registrado sin conexión: "pending" = se enviará solo; "failed" = el servidor lo rechazó (ver syncError) */
+  syncStatus?: "pending" | "failed";
+  syncError?: string;
 }
 
 export interface MovementItem {
@@ -39,6 +42,9 @@ export interface MovementItem {
   date: string;
   /** Traspaso a ahorro: si cuenta en el presupuesto "Ahorro Programado" (por defecto sí) */
   affectsBudget?: boolean;
+  /** Registrado sin conexión: "pending" = se enviará solo; "failed" = el servidor lo rechazó (ver syncError) */
+  syncStatus?: "pending" | "failed";
+  syncError?: string;
 }
 
 export interface AccountItem {

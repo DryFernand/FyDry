@@ -112,6 +112,7 @@ class ExpenseCreate(BaseModel):
     description: Name
     amount: PositiveAmount
     date: FlexDate
+    client_id: Optional[str] = Field(None, min_length=8, max_length=64)
 
 
 class ExpenseUpdate(BaseModel):
@@ -146,6 +147,7 @@ class IncomeCreate(BaseModel):
     description: Name
     amount: PositiveAmount
     date: FlexDate
+    client_id: Optional[str] = Field(None, min_length=8, max_length=64)
 
 
 class IncomeUpdate(BaseModel):
@@ -182,6 +184,7 @@ class MovementCreate(BaseModel):
     description: Optional[str] = Field("Traspaso entre cuentas", max_length=255)
     date: FlexDate
     affects_budget: bool = True
+    client_id: Optional[str] = Field(None, min_length=8, max_length=64)
 
 
 class MovementUpdate(BaseModel):
