@@ -26,6 +26,7 @@ import {
   Tags,
   Lock,
   Fingerprint,
+  LogOut,
 } from "lucide-react";
 import { apiForgotPassword, apiVerifyResetOtp, apiResetPassword } from "@/lib/auth";
 import {
@@ -62,6 +63,7 @@ interface SettingsModalProps {
   onClose: () => void;
   userName?: string;
   userEmail?: string;
+  onLogout?: () => void;
 }
 
 type SettingsTab =
@@ -90,6 +92,7 @@ export default function SettingsModal({
   onClose,
   userName = "Usuario FyDry",
   userEmail = "usuario@fydry.io",
+  onLogout,
 }: SettingsModalProps) {
   const { language, setLanguage, t } = useLanguage();
   const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
@@ -583,6 +586,18 @@ export default function SettingsModal({
               })}
             </nav>
           </div>
+
+          {/* En el teléfono es la única salida: el menú de arriba se reemplazó por el carrusel inferior */}
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="md:hidden flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>{t.nav.logout}</span>
+            </button>
+          )}
 
           <div className="hidden md:block px-2 pt-4 border-t border-zinc-200/60 text-[11px] text-zinc-400">
             FyDry v1.0.4 • {t.nav.syncStatus}

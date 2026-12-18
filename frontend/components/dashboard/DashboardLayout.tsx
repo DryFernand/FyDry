@@ -14,8 +14,6 @@ import {
   FileText,
   Settings,
   LogOut,
-  Menu,
-  X,
   Loader2,
   ArrowLeftRight,
   Plus,
@@ -36,6 +34,7 @@ import PlanningView from "./views/PlanningView";
 import CalculatorView from "./views/CalculatorView";
 import SettingsModal from "./SettingsModal";
 import NotificationBell from "./NotificationBell";
+import MobileNavCarousel from "./MobileNavCarousel";
 import QuickTransactionModal from "./QuickTransactionModal";
 import GlobalSearchModal from "./GlobalSearchModal";
 import AppLockScreen from "./AppLockScreen";
@@ -89,7 +88,6 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isQuickModalOpen, setIsQuickModalOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -586,81 +584,8 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
           >
             <Settings className="w-4 h-4" />
           </button>
-          <button
-            type="button"
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="p-2.5 rounded-2xl bg-emerald-700 text-white cursor-pointer"
-          >
-            {isMobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-          </button>
         </div>
       </header>
-
-      {/* Mobile Menu Drawer */}
-      <AnimatePresence>
-        {isMobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="md:hidden fixed inset-x-0 top-15 z-40 bg-white border-b border-zinc-200 p-4 shadow-xl max-h-[calc(100vh-4rem)] overflow-y-auto space-y-3 print:hidden"
-          >
-            <nav className="space-y-3">
-              {navGroups.map((group, groupIdx) => (
-                <div key={group.id} className="space-y-1">
-                  <div
-                    className={`text-[10px] uppercase tracking-wider font-semibold text-zinc-400 px-3 pb-1 select-none ${
-                      groupIdx === 0 ? "pt-0" : "pt-2"
-                    }`}
-                  >
-                    {group.title}
-                  </div>
-                  <div className="space-y-1">
-                    {group.items.map((item) => {
-                      const Icon = item.icon;
-                      const isActive = activeTab === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            setActiveTab(item.id);
-                            setActiveDraft(null);
-                            setIsMobileMenuOpen(false);
-                          }}
-                          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                            isActive
-                              ? "bg-emerald-700 text-white shadow-xs"
-                              : "text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100"
-                          }`}
-                        >
-                          <Icon
-                            className={`w-4 h-4 shrink-0 ${
-                              isActive ? "text-white" : "text-zinc-400"
-                            }`}
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </nav>
-
-            <div className="pt-2 border-t border-zinc-100 space-y-1">
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" />
-                <span>{t.nav.logout}</span>
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Main Content Area con md:pl-64 para que el contenido fluya con el scroll de la página de forma totalmente independiente */}
       <div className="flex-1 min-w-0 flex flex-col md:pl-64">
@@ -751,84 +676,24 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
         aria-label="Navegación inferior móvil"
         className={`md:hidden fixed bottom-0 inset-x-0 bg-white/90 backdrop-blur-md border-t border-zinc-200/80 z-30 pb-[env(safe-area-inset-bottom)] px-3 py-1.5 print:hidden transition-transform duration-300 ${hideBottomBar ? "translate-y-full" : "translate-y-0"}`}
       >
-        <div className="flex items-center justify-around max-w-md mx-auto">
-          {/* 1. Inicio */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("home");
+        <div className="flex items-center gap-2 max-w-md mx-auto">
+          {/* Se arrastra para ver todas las pantallas; la que tocas se abre y se centra */}
+          <MobileNavCarousel
+            items={navGroups.flatMap((group) => group.items)}
+            activeId={activeTab}
+            onSelect={(tab) => {
+              setActiveTab(tab);
               setActiveDraft(null);
             }}
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl transition-colors cursor-pointer text-[10px] ${
-              activeTab === "home"
-                ? "text-zinc-950 font-semibold"
-                : "text-zinc-400 hover:text-zinc-600 font-medium"
-            }`}
-          >
-            <Home className={`w-5 h-5 ${activeTab === "home" ? "text-zinc-950" : "text-zinc-400"}`} />
-            <span className="truncate">{t.nav.home}</span>
-          </button>
-
-          {/* 2. Movimientos */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("movements");
-              setActiveDraft(null);
-            }}
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl transition-colors cursor-pointer text-[10px] ${
-              activeTab === "movements"
-                ? "text-zinc-950 font-semibold"
-                : "text-zinc-400 hover:text-zinc-600 font-medium"
-            }`}
-          >
-            <ArrowLeftRight className={`w-5 h-5 ${activeTab === "movements" ? "text-zinc-950" : "text-zinc-400"}`} />
-            <span className="truncate">{t.nav.movements}</span>
-          </button>
-
-          {/* 3. Botón Central de Registro */}
+          />
           <button
             type="button"
             onClick={() => setIsQuickModalOpen(true)}
             title={language === "en" ? "Record Transaction" : "Registrar Transacción"}
             aria-label={language === "en" ? "Record Transaction" : "Registrar Transacción"}
-            className="w-11 h-11 rounded-full bg-emerald-700 text-white flex items-center justify-center shadow-md -mt-4 active:scale-95 transition-transform hover:bg-emerald-800 cursor-pointer shrink-0"
+            className="w-11 h-11 rounded-full bg-emerald-700 text-white flex items-center justify-center shadow-md active:scale-95 transition-transform hover:bg-emerald-800 cursor-pointer shrink-0"
           >
             <Plus className="w-5 h-5" />
-          </button>
-
-          {/* 4. Cuentas */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("accounts");
-              setActiveDraft(null);
-            }}
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl transition-colors cursor-pointer text-[10px] ${
-              activeTab === "accounts"
-                ? "text-zinc-950 font-semibold"
-                : "text-zinc-400 hover:text-zinc-600 font-medium"
-            }`}
-          >
-            <CreditCard className={`w-5 h-5 ${activeTab === "accounts" ? "text-zinc-950" : "text-zinc-400"}`} />
-            <span className="truncate">{t.nav.accounts}</span>
-          </button>
-
-          {/* 5. Presupuesto */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("budget");
-              setActiveDraft(null);
-            }}
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl transition-colors cursor-pointer text-[10px] ${
-              activeTab === "budget"
-                ? "text-zinc-950 font-semibold"
-                : "text-zinc-400 hover:text-zinc-600 font-medium"
-            }`}
-          >
-            <PieChart className={`w-5 h-5 ${activeTab === "budget" ? "text-zinc-950" : "text-zinc-400"}`} />
-            <span className="truncate">{t.nav.budget}</span>
           </button>
         </div>
       </nav>
@@ -855,6 +720,7 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
+        onLogout={handleLogout}
       />
 
       {/* Asistente Flotante de IA */}
