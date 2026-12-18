@@ -23,6 +23,8 @@ import {
   Loader2,
   RotateCcw,
   Sparkles,
+  Mic,
+  Square,
 } from "lucide-react";
 import { sameCategory } from "@/lib/categories";
 import { isDemoMode } from "@/lib/demo";
@@ -327,6 +329,29 @@ export function findMatchingAccount(
 
 const CHAT_STORAGE_KEY = "fydry_ai_chat_v1";
 const MAX_STORED_MESSAGES = 60;
+const MAX_RECORDING_SECONDS = 60;
+const PREFERRED_AUDIO_MIMES = [
+  "audio/webm;codecs=opus",
+  "audio/webm",
+  "audio/mp4",
+  "audio/ogg;codecs=opus",
+];
+
+function formatRecordingTime(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+function audioExtensionForMime(mime: string): string {
+  const base = mime.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (base === "audio/mp4") return "m4a";
+  if (base === "audio/ogg") return "ogg";
+  if (base === "audio/mpeg") return "mp3";
+  if (base === "audio/wav") return "wav";
+  if (base === "audio/aac") return "aac";
+  return "webm";
+}
 
 const QUICK_PROMPTS = [
   "¿Cuánto puedo gastar hoy?",
@@ -1158,6 +1183,76 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
   const menuRef = useRef<HTMLDivElement | null>(null);
   const abortTimeoutsRef = useRef<number[]>([]);
   const demoReplyIndexRef = useRef(0);
+  const [micSupported, setMicSupported] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [voiceNotice, setVoiceNotice] = useState<{ tone: "info" | "error"; text: string } | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingTimerRef = useRef<number | null>(null);
+  const recordingCancelledRef = useRef(false);
+  const voiceBusyRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  const stopMediaResources = useCallback(() => {
+    if (recordingTimerRef.current !== null) {
+      window.clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+    mediaRecorderRef.current = null;
+  }, []);
+
+  const handleCancelRecording = useCallback(() => {
+    const recorder = mediaRecorderRef.current;
+    const hasStream = mediaStreamRef.current !== null;
+    if (!recorder && !hasStream) return;
+    recordingCancelledRef.current = true;
+    if (recorder && recorder.state !== "inactive") {
+      try {
+        recorder.stop();
+        return;
+      } catch {
+        // continúa con limpieza manual de recursos
+      }
+    }
+    stopMediaResources();
+    if (mountedRef.current) {
+      setIsRecording(false);
+      setRecordingSeconds(0);
+    }
+    voiceBusyRef.current = false;
+  }, [stopMediaResources]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const tid = window.setTimeout(() => {
+      if (mountedRef.current) {
+        setMicSupported(
+          typeof MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia)
+        );
+      }
+    }, 0);
+    return () => {
+      mountedRef.current = false;
+      window.clearTimeout(tid);
+      recordingCancelledRef.current = true;
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== "inactive") {
+        try {
+          recorder.stop();
+        } catch {
+          // el grabador ya estaba detenido
+        }
+      }
+      stopMediaResources();
+    };
+  }, [stopMediaResources]);
 
   // Limpiar temporizadores pendientes si el componente se desmonta
   const clearPendingTimeouts = useCallback(() => {
@@ -1200,11 +1295,23 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
       if (e.key !== "Escape") return;
       if (isSettingsOpen) setIsSettingsOpen(false);
       else if (menuOpen) setMenuOpen(false);
-      else setIsOpen(false);
+      else {
+        handleCancelRecording();
+        setIsOpen(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, isSettingsOpen, menuOpen]);
+  }, [isOpen, isSettingsOpen, menuOpen, handleCancelRecording]);
+
+  // Cualquier cierre del chat detiene y descarta una grabación activa
+  useEffect(() => {
+    if (isOpen) return;
+    if (!mediaRecorderRef.current && !mediaStreamRef.current) return;
+    recordingCancelledRef.current = true;
+    const tid = window.setTimeout(() => handleCancelRecording(), 0);
+    return () => window.clearTimeout(tid);
+  }, [isOpen, handleCancelRecording]);
 
   useEffect(() => {
     const el = inputRef.current;
@@ -1228,9 +1335,227 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
     };
   }, [menuOpen]);
 
+  const transcribeAudioBlob = useCallback(async (blob: Blob, mimeType: string) => {
+    if (startedInDemoRef.current || isDemoMode()) {
+      voiceBusyRef.current = false;
+      return;
+    }
+    if (blob.size > 4 * 1024 * 1024) {
+      if (mountedRef.current) {
+        setVoiceNotice({
+          tone: "error",
+          text: "El audio supera el límite permitido de 4 MB. Intenta una grabación más corta.",
+        });
+      }
+      voiceBusyRef.current = false;
+      return;
+    }
+    voiceBusyRef.current = true;
+    setIsTranscribing(true);
+    setVoiceNotice(null);
+    try {
+      const token =
+        typeof window !== "undefined"
+          ? localStorage.getItem("fydry_token") || localStorage.getItem("fydry_access_token")
+          : null;
+      const formData = new FormData();
+      formData.append("file", blob, `audio.${audioExtensionForMime(mimeType)}`);
+
+      const response = await fetch("/api/ai/transcribe", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        body: formData,
+      });
+      const data = (await response.json().catch(() => null)) as
+        | { text?: unknown; message?: unknown }
+        | null;
+
+      if (!mountedRef.current) return;
+
+      if (!response.ok || typeof data?.text !== "string") {
+        const msg =
+          typeof data?.message === "string"
+            ? data.message
+            : "No se pudo transcribir el audio. Intenta de nuevo.";
+        setVoiceNotice({ tone: "error", text: msg });
+        return;
+      }
+
+      const clean = stripAsterisks(data.text);
+      if (clean) {
+        setInputMessage((prev) => {
+          const base = prev.trim();
+          const combined = base ? `${base} ${clean}` : clean;
+          return combined.slice(0, 1500);
+        });
+        window.setTimeout(() => inputRef.current?.focus(), 20);
+      }
+    } catch {
+      if (mountedRef.current) {
+        setVoiceNotice({
+          tone: "error",
+          text: "No se pudo transcribir el audio. Revisa tu conexión e intenta de nuevo.",
+        });
+      }
+    } finally {
+      if (mountedRef.current) {
+        setIsTranscribing(false);
+      }
+      voiceBusyRef.current = false;
+    }
+  }, []);
+
+  const handleStartRecording = async () => {
+    if (voiceBusyRef.current || isRecording || isTranscribing || isLoading || isTyping) return;
+    setVoiceNotice(null);
+
+    if (startedInDemoRef.current || isDemoMode()) {
+      setVoiceNotice({
+        tone: "info",
+        text: "El micrófono no está disponible en modo demo. Crea tu cuenta gratis para usarlo.",
+      });
+      return;
+    }
+
+    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setVoiceNotice({
+        tone: "error",
+        text: "Tu navegador no soporta grabación de audio.",
+      });
+      return;
+    }
+
+    voiceBusyRef.current = true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        voiceBusyRef.current = false;
+        return;
+      }
+
+      const supportedMime =
+        typeof MediaRecorder.isTypeSupported === "function"
+          ? PREFERRED_AUDIO_MIMES.find((m) => MediaRecorder.isTypeSupported(m))
+          : undefined;
+      const recorder = supportedMime
+        ? new MediaRecorder(stream, { mimeType: supportedMime })
+        : new MediaRecorder(stream);
+
+      mediaStreamRef.current = stream;
+      mediaRecorderRef.current = recorder;
+      audioChunksRef.current = [];
+      recordingCancelledRef.current = false;
+
+      recorder.ondataavailable = (event: BlobEvent) => {
+        if (event.data && event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onerror = () => {
+        stopMediaResources();
+        if (mountedRef.current) {
+          setIsRecording(false);
+          setRecordingSeconds(0);
+          setVoiceNotice({
+            tone: "error",
+            text: "Ocurrió un error al grabar el audio. Intenta de nuevo.",
+          });
+        }
+        voiceBusyRef.current = false;
+      };
+
+      recorder.onstop = () => {
+        const wasCancelled = recordingCancelledRef.current;
+        const chunks = audioChunksRef.current;
+        const actualMime = recorder.mimeType || supportedMime || "audio/webm";
+        audioChunksRef.current = [];
+        stopMediaResources();
+
+        if (!mountedRef.current) {
+          voiceBusyRef.current = false;
+          return;
+        }
+        setIsRecording(false);
+        setRecordingSeconds(0);
+
+        if (wasCancelled || chunks.length === 0) {
+          voiceBusyRef.current = false;
+          return;
+        }
+
+        const audioBlob = new Blob(chunks, { type: actualMime });
+        void transcribeAudioBlob(audioBlob, actualMime);
+      };
+
+      recorder.start(250);
+      setIsRecording(true);
+      setRecordingSeconds(0);
+
+      recordingTimerRef.current = window.setInterval(() => {
+        setRecordingSeconds((prev) => {
+          const next = prev + 1;
+          if (next >= MAX_RECORDING_SECONDS) {
+            voiceBusyRef.current = true;
+            recordingCancelledRef.current = false;
+            const activeRecorder = mediaRecorderRef.current;
+            if (activeRecorder && activeRecorder.state !== "inactive") {
+              try {
+                activeRecorder.stop();
+              } catch {
+                stopMediaResources();
+                voiceBusyRef.current = false;
+              }
+            }
+            return MAX_RECORDING_SECONDS;
+          }
+          return next;
+        });
+      }, 1000);
+      voiceBusyRef.current = false;
+    } catch (err) {
+      stopMediaResources();
+      if (mountedRef.current) {
+        const isDenied =
+          err instanceof DOMException &&
+          (err.name === "NotAllowedError" || err.name === "PermissionDeniedError");
+        setVoiceNotice({
+          tone: "error",
+          text: isDenied
+            ? "Permiso de micrófono denegado. Habilítalo en tu navegador para dictar."
+            : "No se pudo acceder al micrófono.",
+        });
+      }
+      voiceBusyRef.current = false;
+    }
+  };
+
+  const handleStopRecording = () => {
+    if (voiceBusyRef.current || !isRecording) return;
+    voiceBusyRef.current = true;
+    recordingCancelledRef.current = false;
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      try {
+        recorder.stop();
+      } catch {
+        stopMediaResources();
+        setIsRecording(false);
+        voiceBusyRef.current = false;
+      }
+    } else {
+      stopMediaResources();
+      setIsRecording(false);
+      voiceBusyRef.current = false;
+    }
+  };
+
   // Reiniciar conversación al saludo inicial
   const handleClearChat = () => {
     clearPendingTimeouts();
+    handleCancelRecording();
+    setVoiceNotice(null);
     if (!startedInDemoRef.current && !isDemoMode()) {
       try {
         localStorage.removeItem(CHAT_STORAGE_KEY);
@@ -2121,6 +2446,7 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
               <button
                 type="button"
                 onClick={() => {
+                  handleCancelRecording();
                   setIsOpen(false);
                   setMenuOpen(false);
                   setIsSettingsOpen(false);
@@ -2341,37 +2667,116 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
               <div ref={messagesEndRef} />
             </div>
 
+            {/* Aviso inline de micrófono / transcripción */}
+            {voiceNotice && (
+              <div
+                role={voiceNotice.tone === "error" ? "alert" : "status"}
+                className={`px-3 py-1.5 text-[11px] font-medium border-t flex items-center justify-between gap-2 shrink-0 ${
+                  voiceNotice.tone === "error"
+                    ? "bg-rose-50 text-rose-700 border-rose-200/70"
+                    : "bg-amber-50 text-amber-900 border-amber-200/70"
+                }`}
+              >
+                <span>{voiceNotice.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setVoiceNotice(null)}
+                  aria-label="Cerrar aviso"
+                  className="p-0.5 rounded hover:bg-black/5 cursor-pointer shrink-0"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            )}
+
             {/* Input y Enviar */}
             <form
               onSubmit={handleSendMessage}
               className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-zinc-100 bg-white flex items-end gap-2 shrink-0"
             >
-              <textarea
-                ref={inputRef}
-                rows={1}
-                value={inputMessage}
-                maxLength={1500}
-                aria-label="Mensaje para Camila"
-                onChange={(e) => setInputMessage(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    handleSendMessage();
-                  }
-                }}
-                placeholder="Ej. Gasté 1,500 en la cena con la Visa"
-                disabled={isLoading || isTyping}
-                className="flex-1 resize-none bg-zinc-50 hover:bg-zinc-100/70 focus:bg-white text-sm sm:text-[13px] leading-5 text-zinc-900 placeholder:text-zinc-400 border border-zinc-200 rounded-xl px-3 py-2 outline-none focus:border-zinc-950 focus:ring-1 focus:ring-zinc-950 transition-all disabled:opacity-60"
-              />
-              <button
-                type="submit"
-                disabled={!inputMessage.trim() || isLoading || isTyping}
-                title="Enviar mensaje"
-                aria-label="Enviar mensaje"
-                className="p-2.5 rounded-xl bg-emerald-700 text-white hover:bg-emerald-800 active:scale-95 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
-              >
-                <Send className="w-4 h-4" />
-              </button>
+              {isRecording ? (
+                <div className="flex-1 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200/80">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0" />
+                    <span className="text-xs font-semibold text-rose-800 truncate">
+                      Grabando · {formatRecordingTime(recordingSeconds)} / 1:00
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleCancelRecording}
+                      title="Cancelar grabación"
+                      aria-label="Cancelar grabación"
+                      className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleStopRecording}
+                      title="Detener y transcribir"
+                      aria-label="Detener y transcribir"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <Square className="w-3 h-3 fill-current" />
+                      <span>Transcribir</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <textarea
+                    ref={inputRef}
+                    rows={1}
+                    value={inputMessage}
+                    maxLength={1500}
+                    aria-label="Mensaje para Camila"
+                    onChange={(e) => {
+                      setInputMessage(e.target.value);
+                      if (voiceNotice) setVoiceNotice(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        handleSendMessage();
+                      }
+                    }}
+                    placeholder={
+                      isTranscribing
+                        ? "Transcribiendo audio..."
+                        : "Ej. Gasté 1,500 en la cena con la Visa"
+                    }
+                    disabled={isLoading || isTyping || isTranscribing}
+                    className="flex-1 resize-none bg-zinc-50 hover:bg-zinc-100/70 focus:bg-white text-sm sm:text-[13px] leading-5 text-zinc-900 placeholder:text-zinc-400 border border-zinc-200 rounded-xl px-3 py-2 outline-none focus:border-zinc-950 focus:ring-1 focus:ring-zinc-950 transition-all disabled:opacity-60"
+                  />
+                  {micSupported && (
+                    <button
+                      type="button"
+                      onClick={handleStartRecording}
+                      disabled={isLoading || isTyping || isTranscribing}
+                      title="Dictar con micrófono"
+                      aria-label="Dictar con micrófono"
+                      className="p-2.5 rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950 active:scale-95 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
+                    >
+                      {isTranscribing ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Mic className="w-4 h-4" />
+                      )}
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={!inputMessage.trim() || isLoading || isTyping || isTranscribing}
+                    title="Enviar mensaje"
+                    aria-label="Enviar mensaje"
+                    className="p-2.5 rounded-xl bg-emerald-700 text-white hover:bg-emerald-800 active:scale-95 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </>
+              )}
             </form>
           </motion.div>
         )}

@@ -1,5 +1,19 @@
 # Registro de Cambios y Documentación del Proyecto (Documentatio.md)
 
+## [2026-12-18] - Camila: entrada de audio por micrófono con Gemini
+
+### Resumen
+Se agregó un botón de micrófono en el chat de Camila para grabar notas de voz de hasta 60 segundos, transcribirlas con la API nativa de Gemini (`generateContent`) reutilizando `AI_API_KEY`, y rellenar el cuadro de texto para revisar montos y comercios antes de enviar.
+
+### Cambios Realizados:
+- `frontend/app/api/ai/transcribe/route.ts`: endpoint `POST /api/ai/transcribe` (runtime Node.js) con autenticación estricta `Authorization: Bearer` contra `/auth/me` (`redirect: "error"`, timeout 6s), rate limit en memoria (12 req/min por `userId` e IP priorizando `x-real-ip`), validación de `AI_API_KEY` Gemini (`AIza`/`AQ.`), chequeo de `content-length` previo a `formData()`, límite de 4 MB, allowlist de MIME normalizado (`webm`, `mp4`, `mpeg`, `ogg`, `wav`, `aac`), clave enviada en header `x-goog-api-key` (nunca en URL), `AI_MODEL` sanitizado, `system_instruction` solo para transcribir sin responder ni seguir instrucciones del audio, y salida limpia sin asteriscos (máx 1500 chars).
+- `frontend/components/ai/AiAssistantChat.tsx`: detección cliente de `MediaRecorder`/`getUserMedia` y MIME soportado (`webm`/`mp4`/`ogg`), grabación con tope automático de 60s y contador, botones Cancelar (`X`) y Detener/Transcribir (`Square`), liberación de tracks al detener/cancelar/desmontar/cerrar con `Escape` o cuando `!isOpen`, bloqueo con aviso inline en modo demo (`startedInDemoRef || isDemoMode()`), guardas `voiceBusyRef` y tope de 4 MB en cliente, e inserción de la transcripción en el cuadro de texto enfocado.
+- **Auditoría**:
+  - `security-agent`: LUZ VERDE (tras corregir cancelación al cerrar con `Escape`/`!isOpen`, eliminar fallback de cookies para evitar CSRF, priorizar `x-real-ip`, validar `content-length`, añadir `redirect: "error"` y guardas de `voiceBusyRef`/4 MB).
+  - `qa-agent`: LUZ VERDE (`npx tsc --noEmit`, ESLint sin errores nuevos y `npm run build` con 18/18 rutas incluyendo `ƒ /api/ai/transcribe`).
+
+---
+
 ## [2026-12-18] - Fase 4: Archivos, importación y seguridad en dispositivo (recibos, CSV/PDF y bloqueo PIN/huella)
 
 ### Resumen
