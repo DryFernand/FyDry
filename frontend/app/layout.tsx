@@ -3,6 +3,7 @@ import { Figtree, Fraunces, Geist_Mono } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
+import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -153,8 +154,10 @@ export default async function RootLayout({
   };
 
   return (
-    <html lang="es" data-scroll-behavior="smooth" className={`${figtree.variable} ${fraunces.variable} ${geistMono.variable} h-full antialiased`}>
+    // suppressHydrationWarning: el script de aspecto agrega "dark" al <html> antes de que React hidrate
+    <html lang="es" data-scroll-behavior="smooth" suppressHydrationWarning className={`${figtree.variable} ${fraunces.variable} ${geistMono.variable} h-full antialiased`}>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
         <script
           dangerouslySetInnerHTML={{
             __html: `

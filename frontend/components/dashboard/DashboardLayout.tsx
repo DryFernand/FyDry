@@ -36,6 +36,7 @@ import SettingsModal from "./SettingsModal";
 import NotificationBell from "./NotificationBell";
 import MobileNavCarousel from "./MobileNavCarousel";
 import OfflineStatus from "./OfflineStatus";
+import { watchAppearance } from "@/lib/appearance";
 import { clearMyQueue, readQueue } from "@/lib/offlineQueue";
 import QuickTransactionModal from "./QuickTransactionModal";
 import GlobalSearchModal from "./GlobalSearchModal";
@@ -168,6 +169,9 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
     window.addEventListener("fydry_storage_updated", loadGlobalNotifications);
     return () => window.removeEventListener("fydry_storage_updated", loadGlobalNotifications);
   }, []);
+
+  // Modo oscuro (Claro / Oscuro / Automático) solo mientras se está dentro de la app
+  useEffect(() => watchAppearance(), []);
 
   // Push: si este navegador ya estaba suscrito, se re-registra (renovaciones del navegador o cambio de cuenta)
   useEffect(() => {

@@ -27,7 +27,9 @@ import {
   Lock,
   Fingerprint,
   LogOut,
+  SunMoon,
 } from "lucide-react";
+import AppearancePicker from "./AppearancePicker";
 import { apiForgotPassword, apiVerifyResetOtp, apiResetPassword } from "@/lib/auth";
 import {
   fetchUserSettingsApi,
@@ -71,6 +73,7 @@ type SettingsTab =
   | "email_sync"
   | "security"
   | "languages"
+  | "appearance"
   | "taxes"
   | "categories"
   | "notifications"
@@ -531,6 +534,7 @@ export default function SettingsModal({
     { id: "email_sync", label: "Sincronización Gmail", icon: Mail },
     { id: "security", label: t.settings.tabs.security, icon: Shield },
     { id: "languages", label: t.settings.tabs.languages, icon: Globe },
+    { id: "appearance", label: language === "en" ? "Appearance" : "Apariencia", icon: SunMoon },
     { id: "taxes", label: "Impuestos", icon: Percent },
     { id: "categories", label: "Categorías", icon: Tags },
     { id: "notifications", label: t.settings.tabs.notifications, icon: Bell },
@@ -1050,6 +1054,8 @@ export default function SettingsModal({
             )}
 
             {/* TAB 3: IDIOMA & MONEDA */}
+            {activeTab === "appearance" && <AppearancePicker />}
+
             {activeTab === "languages" && (
               <div className="space-y-5">
                 <div>
