@@ -1,5 +1,29 @@
 # Registro de Cambios y Documentación del Proyecto (Documentatio.md)
 
+## [2026-12-18] - Fase 4: Archivos, importación y seguridad en dispositivo (recibos, CSV/PDF y bloqueo PIN/huella)
+
+### Resumen
+Se completó la Fase 4 y final del plan en backend y frontend: fotos de recibo en gastos subidas directo a Supabase Storage con URLs firmadas (migración `0012_expense_receipt`), importación de estados de cuenta CSV y PDF con vista previa y deduplicación, y bloqueo local con PIN (PBKDF2-SHA256) y huella/FaceID opcional vía WebAuthn.
+
+### Cambios Realizados:
+- **Backend**:
+  - `backend/alembic/versions/0012_expense_receipt.py`, `backend/app/models/financial.py`, `backend/app/schemas/financial.py`, `backend/app/core/config.py`, `backend/.env.example`: columna `expenses.receipt_path` (`String(500)`, nullable) y variable `SUPABASE_RECEIPTS_BUCKET = "receipts"`.
+  - `backend/app/services/storage.py`: integración REST con Supabase Storage vía `httpx` (URLs firmadas de subida y lectura temporal de 5 min, validación de `https://`, `netloc` y `is_valid_receipt_path`, `timeout=10.0`, `follow_redirects=False` y borrado best-effort).
+  - `backend/app/api/v1/endpoints/financial.py`: endpoints `POST /expenses/{id}/receipt-upload-url`, `PUT /expenses/{id}/receipt`, `GET /expenses/{id}/receipt-url`, `DELETE /expenses/{id}/receipt` y limpieza del objeto en Storage al borrar/reemplazar gastos (validando `is_valid_receipt_path`).
+  - `backend/app/api/v1/endpoints/imports.py`, `backend/app/api/v1/router.py`, `backend/requirements.txt`: agregados `pypdf>=5.0.0,<8.0` y `python-multipart>=0.0.9,<1.0`; endpoints `POST /imports/preview-dedupe` (huellas + `merchant_rules`), `POST /imports/parse-pdf` (límite 4 MB, 30 páginas, magic bytes `%PDF-`, tope 500,000 chars y 5,000 líneas, rechazo de PDFs escaneados, fallback IA opcional con `system`/`user`) y `POST /imports/commit` (lock `FOR UPDATE` en `Account` antes de leer huellas contra TOCTOU, savepoint por fila vía `ledger.py`, `max_length=500`).
+  - `backend/tests/check_phase4.py`: pruebas de recibos (traversal, MIME, 503, flujo completo) e imports (dedupe, `merchant_rules`, PDF inválido/>4 MB/vacío, aislamiento multi-usuario).
+- **Frontend**:
+  - `frontend/lib/imageCompress.ts`, `frontend/components/dashboard/types.ts`, `frontend/components/dashboard/views/ExpensesView.tsx`: compresión cliente en `<canvas>` (tope 20 MB de entrada, máx 1600px, WebP/JPEG), indicador `Paperclip`, subida directa a signed URL (`https://`), lightbox y borrado en el modal de edición.
+  - `frontend/lib/csvParser.ts`, `frontend/lib/csvParser.check.mjs`, `frontend/components/dashboard/ImportStatementModal.tsx`, `frontend/components/dashboard/views/MovementsView.tsx`: parser CSV RFC-4180 (`,`/`;`, BOM, comillas, mapeo heurístico, tope `1e12` y validación `Number.isFinite`), modal en 3 pasos (cuenta/archivo → mapeo CSV → vista previa editable con duplicados desmarcados por defecto y `committingRef` contra doble clic).
+  - `frontend/lib/appLock.ts`, `frontend/components/dashboard/AppLockScreen.tsx`, `frontend/components/dashboard/DashboardLayout.tsx`, `frontend/components/dashboard/SettingsModal.tsx`: bloqueo local con PIN 4–6 dígitos (PBKDF2-SHA256 100k iteraciones, salt aleatorio, `timingSafeEqual`, lockout 30s tras 5 fallos), huella/FaceID opcional por WebAuthn (`userVerification: "required"`), `return` temprano de `AppLockScreen` al estar bloqueado, `disableAppLock()` en logout y aislamiento total en modo demo.
+  - `frontend/lib/api.ts` y `frontend/lib/demo.ts`: clientes de recibos e imports y bloqueo `403` en modo demo.
+- **Auditoría**:
+  - `security-agent`: LUZ VERDE (tras añadir `.with_for_update()` en `commit_import` y `committingRef` contra TOCTOU, topes anti decompression-bomb en PDF, validación de `netloc` en `storage.py`, `is_valid_receipt_path` antes de borrar, `Number.isFinite` en `csvParser.ts`, tope 20 MB en `imageCompress.ts`, y `disableAppLock()` en logout + `return` temprano de `AppLockScreen`).
+  - `qa-agent`: LUZ VERDE (13/13 `check_*.py`, `alembic heads` único `0012_expense_receipt`, 6/6 `*.check.mjs`, `tsc --noEmit` y `npm run build` con 17/17 páginas).
+- **Pendiente de despliegue:** ejecutar `alembic upgrade head` en Supabase (`0011_merchant_rules` y `0012_expense_receipt`) y crear el bucket privado `receipts` en Supabase Storage con `allowed_mime_types` (`image/jpeg`, `image/png`, `image/webp`) y límite de tamaño.
+
+---
+
 ## [2026-12-17] - Fase 3: Inteligencia diaria (tarjetas sin intereses, presupuesto 50/30/20, calendario mensual y resumen de Camila)
 
 ### Resumen

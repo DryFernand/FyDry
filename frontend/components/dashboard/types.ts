@@ -21,6 +21,7 @@ export interface TransactionItem {
   type: "expense" | "income";
   date: string;
   createdAt?: string;
+  receiptPath?: string | null;
 }
 
 export interface MovementItem {

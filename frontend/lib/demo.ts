@@ -841,6 +841,9 @@ function computeInsights(s: DemoStore): InsightsData {
 }
 
 function isRestrictedPath(pathname: string): boolean {
+  if (pathname.includes("/receipt") || pathname.startsWith("/imports/") || pathname === "/imports") {
+    return true;
+  }
   return (
     pathname === "/email-sync/connect" ||
     pathname === "/email-sync/scan" ||

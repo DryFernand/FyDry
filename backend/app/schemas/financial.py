@@ -132,6 +132,7 @@ class ExpenseResponse(ORMModel):
     amount: float
     date: Date
     debt_id: Optional[str] = None
+    receipt_path: Optional[str] = None
     created_at: Optional[datetime] = None
 
 

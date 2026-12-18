@@ -38,8 +38,16 @@ import SettingsModal from "./SettingsModal";
 import NotificationBell from "./NotificationBell";
 import QuickTransactionModal from "./QuickTransactionModal";
 import GlobalSearchModal from "./GlobalSearchModal";
+import AppLockScreen from "./AppLockScreen";
 import { apiRequest, checkFinancialAlertsApi, fetchEmailSyncStatusApi, postDueRecurringApi, scanEmailsNowApi } from "@/lib/api";
 import { enterDemoMode, exitDemoMode, isDemoMode } from "@/lib/demo";
+import {
+  disableAppLock,
+  getLockConfig,
+  hasAppLock,
+  markLastActive,
+  shouldLockNow,
+} from "@/lib/appLock";
 import { useLanguage } from "@/context/LanguageContext";
 import { syncPushSubscription } from "@/lib/pushNotifications";
 import AiAssistantChat from "@/components/ai/AiAssistantChat";
@@ -86,6 +94,7 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
   const [isQuickModalOpen, setIsQuickModalOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isTourOpen, setIsTourOpen] = useState(false);
+  const [isLocked, setIsLocked] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [currentUser, setCurrentUser] = useState<{
@@ -256,6 +265,9 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
           email: "usuario@fydry.io",
         });
       }
+      if (hasAppLock() && shouldLockNow()) {
+        setIsLocked(true);
+      }
       setIsLoadingAuth(false);
 
       // 2. Revalidación en segundo plano con timeout de 3.5s
@@ -301,9 +313,26 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
     }
   }, [isLoadingAuth]);
 
+  // Bloqueo de privacidad local (PIN / biometría) al volver a la pestaña/app. Nunca en modo demo.
+  useEffect(() => {
+    if (isDemo || isLoadingAuth || typeof window === "undefined") return;
+
+    const onVisibilityChange = () => {
+      if (!hasAppLock()) return;
+      if (document.visibilityState === "hidden") {
+        markLastActive();
+      } else if (document.visibilityState === "visible" && shouldLockNow()) {
+        setIsLocked(true);
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [isDemo, isLoadingAuth]);
+
   // Atajo global Ctrl+K / Cmd+K para abrir la búsqueda global
   useEffect(() => {
-    if (isLoadingAuth) return;
+    if (isLoadingAuth || isLocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -312,7 +341,7 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isLoadingAuth]);
+  }, [isLoadingAuth, isLocked]);
 
   // Recorrido guiado post-registro con Camila (se abre automáticamente al llegar del registro/onboarding si aún no se ha completado)
   useEffect(() => {
@@ -348,6 +377,7 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
       handleExitDemo("/");
       return;
     }
+    disableAppLock();
     clearAllSessionStorage();
     router.push("/login");
   };
@@ -384,6 +414,23 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
           </div>
         </div>
       </div>
+    );
+  }
+
+  if (isLocked && !isDemo) {
+    return (
+      <AppLockScreen
+        biometricEnabled={Boolean(getLockConfig()?.biometricCredentialId)}
+        onUnlock={() => {
+          markLastActive();
+          setIsLocked(false);
+        }}
+        onForgotPin={() => {
+          disableAppLock();
+          setIsLocked(false);
+          handleLogout();
+        }}
+      />
     );
   }
 
@@ -811,7 +858,7 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
       />
 
       {/* Asistente Flotante de IA */}
-      <AiAssistantChat hidden={hideBottomBar || isTourOpen} />
+      <AiAssistantChat hidden={hideBottomBar || isTourOpen || isLocked} />
 
       {/* Recorrido Guiado Post-Registro con el Rostro de Camila */}
       <CamilaGuidedTour

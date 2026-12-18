@@ -15,6 +15,7 @@ import {
   Percent,
   PiggyBank,
   Filter,
+  Upload,
 } from "lucide-react";
 import { MovementItem, AccountItem } from "../types";
 import { useLanguage } from "@/context/LanguageContext";
@@ -30,6 +31,7 @@ import {
 import { getCycleRange, isTransactionInPeriod } from "@/lib/cycle";
 import { availableFunds, formatMoney, isLiability, parseAmount, todayISO } from "@/lib/money";
 import ConfirmDialog, { useEscapeKey } from "../ConfirmDialog";
+import ImportStatementModal from "../ImportStatementModal";
 import MoneyInput from "@/components/ui/MoneyInput";
 import ScreenSkeleton from "../ScreenSkeleton";
 
@@ -61,6 +63,7 @@ export default function MovementsView({ initialDraft, onClearDraft }: MovementsV
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [editingMovement, setEditingMovement] = useState<MovementItem | null>(null);
 
   // Form State
@@ -357,14 +360,24 @@ export default function MovementsView({ initialDraft, onClearDraft }: MovementsV
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="flex items-center gap-2 py-2 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
-        >
-          <ArrowLeftRight className="w-3.5 h-3.5" />
-          <span>Nuevo Traspaso</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setIsImportOpen(true)}
+            className="flex items-center gap-2 py-2 px-3.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 hover:text-zinc-950 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>{language === "en" ? "Import CSV / PDF" : "Importar CSV / PDF"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="flex items-center gap-2 py-2 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5" />
+            <span>Nuevo Traspaso</span>
+          </button>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -820,6 +833,12 @@ export default function MovementsView({ initialDraft, onClearDraft }: MovementsV
           </div>
         )}
       </AnimatePresence>
+
+      <ImportStatementModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        accounts={accounts}
+      />
 
       <ConfirmDialog
         open={pendingDeleteId !== null}

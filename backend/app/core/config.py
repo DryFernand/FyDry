@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     SUPABASE_ANON_KEY: str = ""
     SUPABASE_SERVICE_ROLE_KEY: str = ""
     SUPABASE_JWT_SECRET: str = ""
+    SUPABASE_RECEIPTS_BUCKET: str = "receipts"
 
     # Google SMTP Configuration
     SMTP_HOST: str = "smtp.gmail.com"

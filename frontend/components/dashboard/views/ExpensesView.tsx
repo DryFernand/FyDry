@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowDownRight,
@@ -41,6 +41,10 @@ import {
   Calendar,
   Layers,
   Wallet,
+  Paperclip,
+  Eye,
+  Upload,
+  Loader2,
   LucideIcon,
 } from "lucide-react";
 import { TransactionItem, AccountItem } from "../types";
@@ -54,7 +58,12 @@ import {
   fetchAccountsApi,
   fetchUserSettingsApi,
   markNotificationProcessedApi,
+  requestReceiptUploadUrlApi,
+  confirmExpenseReceiptApi,
+  fetchExpenseReceiptUrlApi,
+  deleteExpenseReceiptApi,
 } from "@/lib/api";
+import { compressReceiptImage } from "@/lib/imageCompress";
 import { getCycleRange, isTransactionInPeriod, formatCycleLabel } from "@/lib/cycle";
 import { accountOptionAmount, availableFunds, currencySymbol, formatMoney, isLiability, parseAmount, todayISO } from "@/lib/money";
 import ConfirmDialog, { useEscapeKey } from "../ConfirmDialog";
@@ -132,6 +141,10 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
   const [selectedAccountId, setSelectedAccountId] = useState("");
   const [expenseDate, setExpenseDate] = useState(() => todayISO());
   const [formError, setFormError] = useState<string | null>(null);
+  const [receiptBusy, setReceiptBusy] = useState(false);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
+  const receiptInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadData = async () => {
     const [expData, accData, settingsData] = await Promise.all([
@@ -382,6 +395,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
     setSelectedAccountId(accounts.length > 0 ? accounts[0].name : "Efectivo");
     setExpenseDate(todayISO());
     setFormError(null);
+    setReceiptError(null);
     setIsModalOpen(true);
   };
 
@@ -394,7 +408,91 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
     setSelectedAccountId(accounts.find((a) => a.id === exp.accountId)?.name ?? exp.account);
     setExpenseDate(exp.date ? exp.date.split("T")[0] : todayISO());
     setFormError(null);
+    setReceiptError(null);
     setIsModalOpen(true);
+  };
+
+  const handleUploadReceipt = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !editingExpense) return;
+    setReceiptBusy(true);
+    setReceiptError(null);
+    try {
+      const { blob, contentType } = await compressReceiptImage(file);
+      const { upload_url, receipt_path } = await requestReceiptUploadUrlApi(
+        editingExpense.id,
+        contentType
+      );
+      if (!upload_url.startsWith("https://")) {
+        throw new Error("URL de subida inválida.");
+      }
+      const putRes = await fetch(upload_url, {
+        method: "PUT",
+        headers: { "Content-Type": contentType },
+        body: blob,
+      });
+      if (!putRes.ok) {
+        throw new Error("No se pudo subir la imagen del recibo.");
+      }
+      const updated = await confirmExpenseReceiptApi(editingExpense.id, receipt_path);
+      const nextPath = updated.receiptPath ?? receipt_path;
+      setEditingExpense((prev) => (prev ? { ...prev, receiptPath: nextPath } : prev));
+      setExpenses((prev) =>
+        prev.map((item) => (item.id === editingExpense.id ? { ...item, receiptPath: nextPath } : item))
+      );
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("fydry_storage_updated"));
+      }
+    } catch (err) {
+      setReceiptError(
+        err instanceof Error ? err.message : "No se pudo adjuntar el recibo."
+      );
+    } finally {
+      setReceiptBusy(false);
+      if (receiptInputRef.current) receiptInputRef.current.value = "";
+    }
+  };
+
+  const handleViewReceipt = async () => {
+    if (!editingExpense || receiptBusy) return;
+    setReceiptBusy(true);
+    setReceiptError(null);
+    try {
+      const { url } = await fetchExpenseReceiptUrlApi(editingExpense.id);
+      if (!url || !url.startsWith("https://")) {
+        throw new Error("No se recibió una URL válida para el recibo.");
+      }
+      setReceiptPreviewUrl(url);
+    } catch (err) {
+      setReceiptError(
+        err instanceof Error ? err.message : "No se pudo cargar la imagen del recibo."
+      );
+    } finally {
+      setReceiptBusy(false);
+    }
+  };
+
+  const handleDeleteReceipt = async () => {
+    if (!editingExpense || receiptBusy) return;
+    setReceiptBusy(true);
+    setReceiptError(null);
+    try {
+      await deleteExpenseReceiptApi(editingExpense.id);
+      setEditingExpense((prev) => (prev ? { ...prev, receiptPath: null } : prev));
+      setExpenses((prev) =>
+        prev.map((item) => (item.id === editingExpense.id ? { ...item, receiptPath: null } : item))
+      );
+      setReceiptPreviewUrl(null);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("fydry_storage_updated"));
+      }
+    } catch (err) {
+      setReceiptError(
+        err instanceof Error ? err.message : "No se pudo eliminar el recibo."
+      );
+    } finally {
+      setReceiptBusy(false);
+    }
   };
 
   const handleSaveExpense = async (e: React.FormEvent) => {
@@ -791,6 +889,12 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
                       <span className="text-xs font-bold text-zinc-950 group-hover:text-zinc-700 truncate">
                         {exp.description}
                       </span>
+                      {exp.receiptPath && (
+                        <Paperclip
+                          className="w-3 h-3 text-emerald-700 shrink-0"
+                          aria-label={language === "en" ? "Has receipt" : "Tiene recibo"}
+                        />
+                      )}
                       <Edit3 className="hidden sm:inline w-3 h-3 text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
                     </div>
                     <div className="text-[11px] text-zinc-400 flex items-center gap-1.5">
@@ -1043,6 +1147,80 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
                   </div>
                 )}
 
+                {/* Recibo / Factura (solo al editar un gasto existente) */}
+                {editingExpense && (
+                  <div className="p-3.5 rounded-2xl border border-zinc-200/80 bg-zinc-50/60 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
+                        <Paperclip className="w-3.5 h-3.5 text-zinc-500" />
+                        <span>{language === "en" ? "Receipt / Invoice" : "Recibo / Factura"}</span>
+                      </span>
+                      {editingExpense.receiptPath && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                          {language === "en" ? "Attached" : "Adjunto"}
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      ref={receiptInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleUploadReceipt}
+                      className="hidden"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={receiptBusy}
+                        onClick={() => receiptInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 cursor-pointer disabled:opacity-50"
+                      >
+                        {receiptBusy ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {editingExpense.receiptPath
+                            ? language === "en"
+                              ? "Replace"
+                              : "Reemplazar"
+                            : language === "en"
+                              ? "Upload photo"
+                              : "Subir foto"}
+                        </span>
+                      </button>
+                      {editingExpense.receiptPath && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={receiptBusy}
+                            onClick={handleViewReceipt}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 cursor-pointer disabled:opacity-50"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>{language === "en" ? "View" : "Ver"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={receiptBusy}
+                            onClick={handleDeleteReceipt}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 cursor-pointer disabled:opacity-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>{language === "en" ? "Remove" : "Eliminar"}</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    {receiptError && (
+                      <p role="alert" className="text-[11px] font-medium text-rose-600">
+                        {receiptError}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between gap-2.5 pt-3 border-t border-zinc-100">
                   {editingExpense ? (
                     <button
@@ -1075,6 +1253,36 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
                 </div>
               </form>
             </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Lightbox de Recibo */}
+      <AnimatePresence>
+        {receiptPreviewUrl && (
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+            onClick={() => setReceiptPreviewUrl(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={language === "en" ? "Receipt preview" : "Vista previa del recibo"}
+          >
+            <div className="relative max-w-2xl max-h-[85vh]" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setReceiptPreviewUrl(null)}
+                aria-label={language === "en" ? "Close preview" : "Cerrar vista previa"}
+                className="absolute -top-3 -right-3 p-2 rounded-full bg-white text-zinc-900 shadow-lg hover:bg-zinc-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              {/* eslint-disable-next-line @next/next/no-img-element -- URL firmada temporal de Supabase Storage */}
+              <img
+                src={receiptPreviewUrl}
+                alt={language === "en" ? "Expense receipt" : "Recibo del gasto"}
+                className="max-w-full max-h-[85vh] rounded-2xl object-contain bg-white shadow-2xl"
+              />
+            </div>
           </div>
         )}
       </AnimatePresence>

@@ -1,7 +1,8 @@
 from datetime import date
 from decimal import Decimal
-from typing import List, Optional
+from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -14,6 +15,7 @@ from app.services.ledger import money, get_account, resolve_account, apply_delta
 from app.services.categories import category_name
 from app.services.cards import compute_card_statements
 from app.services.merchant_rules import upsert_merchant_rule
+from app.services import storage as receipt_storage
 from app.schemas.financial import (
     AccountCreate,
     AccountUpdate,
@@ -370,9 +372,104 @@ def delete_expense(
         mov.tax_amount = Decimal("0")
         mov.tax_expense_id = None
 
+    old_receipt = expense.receipt_path
     db.delete(expense)
     db.commit()
+    if old_receipt and receipt_storage.is_valid_receipt_path(current_user.id, expense_id, old_receipt):
+        receipt_storage.delete_storage_object(old_receipt)
     return {"status": "success", "message": "Gasto eliminado exitosamente y saldo restaurado."}
+
+
+class ReceiptUploadUrlRequest(BaseModel):
+    content_type: Literal["image/jpeg", "image/png", "image/webp"]
+
+
+class ReceiptAttachRequest(BaseModel):
+    receipt_path: str = Field(..., min_length=1, max_length=500)
+
+
+def _get_expense(db: Session, user_id: str, expense_id: str) -> Expense:
+    expense = db.query(Expense).filter(Expense.id == expense_id, Expense.user_id == user_id).first()
+    if not expense:
+        raise HTTPException(status_code=404, detail="Gasto no encontrado.")
+    return expense
+
+
+@router.post("/expenses/{expense_id}/receipt-upload-url")
+def get_receipt_upload_url(
+    expense_id: str,
+    body: ReceiptUploadUrlRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Genera una URL firmada para subir la foto del recibo directamente a Storage."""
+    expense = _get_expense(db, current_user.id, expense_id)
+    ext = receipt_storage.ALLOWED_RECEIPT_TYPES.get(body.content_type)
+    if not ext:
+        raise HTTPException(status_code=400, detail="Tipo de imagen no permitido.")
+    receipt_path = receipt_storage.build_receipt_path(current_user.id, expense.id, ext)
+    signed = receipt_storage.create_signed_upload_url(receipt_path)
+    return {
+        "upload_url": signed["upload_url"],
+        "token": signed["token"],
+        "receipt_path": receipt_path,
+        "content_type": body.content_type,
+    }
+
+
+@router.put("/expenses/{expense_id}/receipt", response_model=ExpenseResponse)
+def attach_receipt(
+    expense_id: str,
+    body: ReceiptAttachRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Asocia un `receipt_path` previamente subido al gasto (eliminando el anterior si existía)."""
+    expense = _get_expense(db, current_user.id, expense_id)
+    if not receipt_storage.is_valid_receipt_path(current_user.id, expense.id, body.receipt_path):
+        raise HTTPException(status_code=400, detail="La ruta del recibo no es válida para este gasto.")
+    old_path = expense.receipt_path
+    expense.receipt_path = body.receipt_path
+    db.commit()
+    db.refresh(expense)
+    if old_path and old_path != body.receipt_path and receipt_storage.is_valid_receipt_path(current_user.id, expense_id, old_path):
+        receipt_storage.delete_storage_object(old_path)
+    return expense
+
+
+@router.get("/expenses/{expense_id}/receipt-url")
+def get_receipt_read_url(
+    expense_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Devuelve una URL temporal firmada (300s) para visualizar el recibo del gasto."""
+    expense = _get_expense(db, current_user.id, expense_id)
+    if not expense.receipt_path:
+        raise HTTPException(status_code=404, detail="Este gasto no tiene un recibo adjunto.")
+    if not receipt_storage.is_valid_receipt_path(current_user.id, expense.id, expense.receipt_path):
+        raise HTTPException(status_code=400, detail="La ruta del recibo almacenada no es válida.")
+    return {
+        "url": receipt_storage.create_signed_read_url(expense.receipt_path, 300),
+        "expires_in": 300,
+    }
+
+
+@router.delete("/expenses/{expense_id}/receipt")
+def delete_receipt(
+    expense_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Desvincula y elimina (best-effort) el recibo adjunto de un gasto."""
+    expense = _get_expense(db, current_user.id, expense_id)
+    old_path = expense.receipt_path
+    if old_path:
+        expense.receipt_path = None
+        db.commit()
+        if receipt_storage.is_valid_receipt_path(current_user.id, expense_id, old_path):
+            receipt_storage.delete_storage_object(old_path)
+    return {"status": "success"}
 
 
 # ==========================================

@@ -24,6 +24,8 @@ import {
   RotateCcw,
   Percent,
   Tags,
+  Lock,
+  Fingerprint,
 } from "lucide-react";
 import { apiForgotPassword, apiVerifyResetOtp, apiResetPassword } from "@/lib/auth";
 import {
@@ -41,6 +43,19 @@ import ConfirmDialog, { useEscapeKey } from "./ConfirmDialog";
 import CategoriesSettings from "./CategoriesSettings";
 import { redirectToGmailConnect } from "@/lib/oauth";
 import { disablePush, enablePush, getPushState, PushState } from "@/lib/pushNotifications";
+import { isDemoMode } from "@/lib/demo";
+import {
+  disableAppLock,
+  disableBiometricUnlock,
+  enableBiometricUnlock,
+  getLockConfig,
+  isBiometricSupported,
+  isValidPin,
+  setAppPin,
+  updateLockTimeout,
+  verifyAppPin,
+  type AppLockConfig,
+} from "@/lib/appLock";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -1014,6 +1029,8 @@ export default function SettingsModal({
                     </p>
                   </div>
                 )}
+
+                <AppLockSettingsSection language={language} />
               </div>
             )}
 
@@ -1546,6 +1563,423 @@ export default function SettingsModal({
           disconnectGmailConfirmed();
         }}
       />
+    </div>
+  );
+}
+
+const LOCK_TIMEOUT_OPTIONS = [
+  { value: 0, es: "Inmediato", en: "Immediate" },
+  { value: 1, es: "1 min", en: "1 min" },
+  { value: 5, es: "5 min", en: "5 min" },
+  { value: 15, es: "15 min", en: "15 min" },
+];
+
+function AppLockSettingsSection({ language }: { language: "es" | "en" }) {
+  const isEs = language === "es";
+  const inDemo = isDemoMode();
+
+  const [config, setConfig] = useState<AppLockConfig | null>(() =>
+    inDemo ? null : getLockConfig()
+  );
+  const [biometricSupported, setBiometricSupported] = useState(false);
+  const [pin, setPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [timeoutMinutes, setTimeoutMinutes] = useState<number>(() =>
+    inDemo ? 5 : getLockConfig()?.timeoutMinutes ?? 5
+  );
+  const [showDisableForm, setShowDisableForm] = useState(false);
+  const [currentPin, setCurrentPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    if (inDemo) return;
+    let cancelled = false;
+    isBiometricSupported()
+      .then((supported) => {
+        if (!cancelled) setBiometricSupported(supported);
+      })
+      .catch(() => {
+        if (!cancelled) setBiometricSupported(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [inDemo]);
+
+  if (inDemo) {
+    return (
+      <div className="pt-5 mt-5 border-t border-zinc-200/80 space-y-2">
+        <div className="flex items-center gap-2">
+          <Lock className="w-4 h-4 text-zinc-500" aria-hidden="true" />
+          <h4 className="text-sm font-bold text-zinc-900">
+            {isEs ? "Bloqueo con PIN / huella" : "PIN / biometric lock"}
+          </h4>
+        </div>
+        <p className="text-xs text-zinc-500">
+          {isEs
+            ? "No disponible en modo demo. Crea una cuenta gratuita para proteger tu sesión en este dispositivo."
+            : "Not available in demo mode. Create a free account to protect your session on this device."}
+        </p>
+      </div>
+    );
+  }
+
+  const handleEnablePin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setStatusMsg(null);
+
+    if (!isValidPin(pin)) {
+      setStatusMsg({
+        ok: false,
+        text: isEs
+          ? "El PIN debe tener entre 4 y 6 dígitos numéricos."
+          : "PIN must be 4 to 6 numeric digits.",
+      });
+      return;
+    }
+    if (pin !== confirmPin) {
+      setStatusMsg({
+        ok: false,
+        text: isEs ? "Los PIN no coinciden." : "PINs do not match.",
+      });
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await setAppPin(pin, timeoutMinutes);
+      setConfig(getLockConfig());
+      setPin("");
+      setConfirmPin("");
+      setStatusMsg({
+        ok: true,
+        text: isEs
+          ? "Bloqueo con PIN activado en este dispositivo."
+          : "PIN lock enabled on this device.",
+      });
+    } catch (err) {
+      setStatusMsg({
+        ok: false,
+        text:
+          err instanceof Error
+            ? err.message
+            : isEs
+            ? "No se pudo activar el bloqueo con PIN."
+            : "Could not enable PIN lock.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleTimeoutChange = (minutes: number) => {
+    setTimeoutMinutes(minutes);
+    if (config) {
+      updateLockTimeout(minutes);
+      setConfig(getLockConfig());
+      setStatusMsg({
+        ok: true,
+        text: isEs ? "Tiempo de bloqueo actualizado." : "Lock timeout updated.",
+      });
+    }
+  };
+
+  const handleToggleBiometric = async () => {
+    if (!config || busy) return;
+    setStatusMsg(null);
+
+    if (config.biometricCredentialId) {
+      disableBiometricUnlock();
+      setConfig(getLockConfig());
+      setStatusMsg({
+        ok: true,
+        text: isEs ? "Desbloqueo biométrico desactivado." : "Biometric unlock disabled.",
+      });
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const ok = await enableBiometricUnlock();
+      setConfig(getLockConfig());
+      setStatusMsg({
+        ok,
+        text: ok
+          ? isEs
+            ? "Huella / FaceID activado para este dispositivo."
+            : "Biometric unlock enabled on this device."
+          : isEs
+          ? "No se pudo activar la biometría (cancelado o no disponible)."
+          : "Could not enable biometrics (cancelled or unavailable).",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDisablePin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setStatusMsg(null);
+
+    if (!isValidPin(currentPin)) {
+      setStatusMsg({
+        ok: false,
+        text: isEs
+          ? "Ingresa tu PIN actual (4 a 6 dígitos)."
+          : "Enter your current PIN (4 to 6 digits).",
+      });
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const res = await verifyAppPin(currentPin);
+      if (!res.ok) {
+        setStatusMsg({
+          ok: false,
+          text:
+            res.lockedSeconds && res.lockedSeconds > 0
+              ? isEs
+                ? `Demasiados intentos. Espera ${res.lockedSeconds}s.`
+                : `Too many attempts. Wait ${res.lockedSeconds}s.`
+              : isEs
+              ? "El PIN actual es incorrecto."
+              : "Current PIN is incorrect.",
+        });
+        return;
+      }
+
+      disableAppLock();
+      setConfig(null);
+      setCurrentPin("");
+      setShowDisableForm(false);
+      setStatusMsg({
+        ok: true,
+        text: isEs ? "Bloqueo con PIN desactivado." : "PIN lock disabled.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="pt-5 mt-5 border-t border-zinc-200/80 space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <Lock className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+            <h4 className="text-sm font-bold text-zinc-950">
+              {isEs ? "Bloqueo con PIN / huella" : "PIN / biometric lock"}
+            </h4>
+            {config && (
+              <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold">
+                {isEs ? "Activo" : "Active"}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-zinc-500 mt-1">
+            {isEs
+              ? "Bloqueo de privacidad en este dispositivo. Si olvidas tu PIN, puedes cerrar sesión para entrar con tu contraseña."
+              : "Privacy lock on this device. If you forget your PIN, you can sign out and log back in with your password."}
+          </p>
+        </div>
+      </div>
+
+      {statusMsg && (
+        <div
+          role="status"
+          className={`p-2.5 rounded-xl border text-xs ${
+            statusMsg.ok
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+              : "bg-rose-50 border-rose-200 text-rose-700"
+          }`}
+        >
+          {statusMsg.text}
+        </div>
+      )}
+
+      {!config ? (
+        <form onSubmit={handleEnablePin} className="space-y-3 p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="app-lock-pin" className="block text-xs font-semibold text-zinc-700 mb-1">
+                {isEs ? "Nuevo PIN (4–6 dígitos)" : "New PIN (4–6 digits)"}
+              </label>
+              <input
+                id="app-lock-pin"
+                type="password"
+                inputMode="numeric"
+                pattern="\d{4,6}"
+                maxLength={6}
+                required
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="••••"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs text-zinc-900 tracking-widest focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="app-lock-pin-confirm" className="block text-xs font-semibold text-zinc-700 mb-1">
+                {isEs ? "Confirmar PIN" : "Confirm PIN"}
+              </label>
+              <input
+                id="app-lock-pin-confirm"
+                type="password"
+                inputMode="numeric"
+                pattern="\d{4,6}"
+                maxLength={6}
+                required
+                value={confirmPin}
+                onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="••••"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs text-zinc-900 tracking-widest focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="app-lock-timeout-new" className="block text-xs font-semibold text-zinc-700 mb-1">
+              {isEs ? "Bloquear después de" : "Lock after"}
+            </label>
+            <select
+              id="app-lock-timeout-new"
+              value={timeoutMinutes}
+              onChange={(e) => setTimeoutMinutes(Number(e.target.value))}
+              className="w-full sm:w-48 px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-emerald-600"
+            >
+              {LOCK_TIMEOUT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {isEs ? opt.es : opt.en}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="submit"
+            disabled={busy || pin.length < 4 || confirmPin.length < 4}
+            className="py-2 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {busy ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>{isEs ? "Activar PIN" : "Enable PIN"}</span>
+          </button>
+        </form>
+      ) : (
+        <div className="space-y-3 p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <label htmlFor="app-lock-timeout-active" className="text-xs font-semibold text-zinc-800">
+              {isEs ? "Bloquear tras salir de la app" : "Lock after leaving the app"}
+            </label>
+            <select
+              id="app-lock-timeout-active"
+              value={config.timeoutMinutes}
+              onChange={(e) => handleTimeoutChange(Number(e.target.value))}
+              className="w-full sm:w-44 px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-emerald-600"
+            >
+              {LOCK_TIMEOUT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {isEs ? opt.es : opt.en}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {biometricSupported && (
+            <div className="flex items-center justify-between gap-3 pt-3 border-t border-zinc-200/70">
+              <div className="flex items-center gap-2.5">
+                <Fingerprint className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                <div>
+                  <div className="text-xs font-semibold text-zinc-900">
+                    {isEs ? "Desbloquear con huella / FaceID" : "Unlock with fingerprint / FaceID"}
+                  </div>
+                  <div className="text-[11px] text-zinc-500">
+                    {isEs ? "Usa la biometría del dispositivo." : "Use your device biometrics."}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(config.biometricCredentialId)}
+                disabled={busy}
+                onClick={() => void handleToggleBiometric()}
+                className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors cursor-pointer disabled:opacity-50 ${
+                  config.biometricCredentialId ? "bg-emerald-700" : "bg-zinc-300"
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                    config.biometricCredentialId ? "translate-x-5" : "translate-x-0"
+                  }`}
+                />
+              </button>
+            </div>
+          )}
+
+          <div className="pt-3 border-t border-zinc-200/70">
+            {!showDisableForm ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDisableForm(true);
+                  setStatusMsg(null);
+                }}
+                className="text-xs font-semibold text-rose-600 hover:text-rose-800 cursor-pointer"
+              >
+                {isEs ? "Desactivar PIN" : "Disable PIN"}
+              </button>
+            ) : (
+              <form onSubmit={handleDisablePin} className="space-y-2.5">
+                <label htmlFor="app-lock-current-pin" className="block text-xs font-semibold text-zinc-700">
+                  {isEs ? "Confirma tu PIN actual para desactivar" : "Confirm your current PIN to disable"}
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    id="app-lock-current-pin"
+                    type="password"
+                    inputMode="numeric"
+                    pattern="\d{4,6}"
+                    maxLength={6}
+                    required
+                    value={currentPin}
+                    onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="••••"
+                    className="flex-1 px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs text-zinc-900 tracking-widest focus:outline-none focus:border-rose-500"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDisableForm(false);
+                        setCurrentPin("");
+                        setStatusMsg(null);
+                      }}
+                      className="px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-600 hover:bg-zinc-50 cursor-pointer"
+                    >
+                      {isEs ? "Cancelar" : "Cancel"}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={busy || currentPin.length < 4}
+                      className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {isEs ? "Confirmar" : "Confirm"}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

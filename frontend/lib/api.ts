@@ -172,6 +172,7 @@ const toTransaction = (type: "expense" | "income") => (d: any): TransactionItem 
   accountId: d.account_id ?? undefined,
   date: d.date,
   createdAt: d.created_at,
+  ...(type === "expense" ? { receiptPath: d.receipt_path ?? null } : {}),
 });
 
 const toMovement = (d: any): MovementItem => ({
@@ -983,4 +984,128 @@ export async function fetchPlanningCalendarApi(
   if (typeof month === "number") params.set("month", String(month));
   const qs = params.toString();
   return send<PlanningCalendarResponse>(`/planning/calendar${qs ? `?${qs}` : ""}`);
+}
+
+// ==========================================
+// EXPENSE RECEIPTS API
+// ==========================================
+export type ReceiptContentType = "image/jpeg" | "image/png" | "image/webp";
+
+export interface ReceiptUploadUrlResponse {
+  upload_url: string;
+  token: string;
+  receipt_path: string;
+  content_type: ReceiptContentType;
+}
+
+export async function requestReceiptUploadUrlApi(
+  expenseId: string,
+  contentType: ReceiptContentType
+): Promise<ReceiptUploadUrlResponse> {
+  return send<ReceiptUploadUrlResponse>(
+    `/expenses/${encodeURIComponent(expenseId)}/receipt-upload-url`,
+    "POST",
+    { content_type: contentType }
+  );
+}
+
+export async function confirmExpenseReceiptApi(
+  expenseId: string,
+  receiptPath: string
+): Promise<TransactionItem> {
+  return toTransaction("expense")(
+    await send(`/expenses/${encodeURIComponent(expenseId)}/receipt`, "PUT", {
+      receipt_path: receiptPath,
+    })
+  );
+}
+
+export async function fetchExpenseReceiptUrlApi(
+  expenseId: string
+): Promise<{ url: string; expires_in: number }> {
+  return send<{ url: string; expires_in: number }>(
+    `/expenses/${encodeURIComponent(expenseId)}/receipt-url`
+  );
+}
+
+export async function deleteExpenseReceiptApi(expenseId: string): Promise<void> {
+  await send(`/expenses/${encodeURIComponent(expenseId)}/receipt`, "DELETE");
+}
+
+// ==========================================
+// STATEMENT IMPORTS (CSV / PDF) API
+// ==========================================
+export interface ImportRowInput {
+  date: string;
+  description: string;
+  amount: number;
+  kind: "expense" | "income";
+  category?: string;
+}
+
+export interface ImportPreviewRow {
+  index: number;
+  date: string;
+  description: string;
+  amount: number;
+  kind: "expense" | "income";
+  suggested_category: string;
+  is_duplicate: boolean;
+  error: string | null;
+}
+
+export interface ParseImportPdfResponse {
+  rows: { date: string; description: string; amount: number; kind: "expense" | "income" }[];
+  pages: number;
+  source: "regex" | "ai";
+}
+
+export interface CommitImportResponse {
+  imported: number;
+  skipped: number;
+  errors: { index: number; reason: string }[];
+}
+
+export async function previewImportDedupeApi(
+  accountId: string,
+  rows: ImportRowInput[]
+): Promise<{ rows: ImportPreviewRow[] }> {
+  return send<{ rows: ImportPreviewRow[] }>("/imports/preview-dedupe", "POST", {
+    account_id: accountId,
+    rows,
+  });
+}
+
+export async function parseImportPdfApi(file: File): Promise<ParseImportPdfResponse> {
+  if (isDemoMode()) {
+    throw new ApiError(
+      "Esta acción no está disponible en modo demo. Crea tu cuenta gratis para usarla.",
+      403
+    );
+  }
+  const formData = new FormData();
+  formData.append("file", file);
+  const auth = getAuthHeaders();
+  const headers: Record<string, string> = {};
+  if (auth.Authorization) {
+    headers.Authorization = auth.Authorization;
+  }
+  const res = await fetch(`${getApiBase()}/imports/parse-pdf`, {
+    method: "POST",
+    headers,
+    body: formData,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(apiErrorMessage(data, res.status), res.status);
+  return data as ParseImportPdfResponse;
+}
+
+export async function commitImportApi(
+  accountId: string,
+  rows: ImportRowInput[]
+): Promise<CommitImportResponse> {
+  return send<CommitImportResponse>("/imports/commit", "POST", {
+    account_id: accountId,
+    rows,
+  });
 }

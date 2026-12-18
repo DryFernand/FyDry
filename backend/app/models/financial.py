@@ -44,6 +44,7 @@ class Expense(Base, TimestampMixin):
     date = Column(Date, nullable=False)
     # Si el gasto es un abono a deuda, enlace para revertir el saldo pendiente al eliminarlo
     debt_id = Column(String(36), ForeignKey("debts.id", ondelete="SET NULL"), nullable=True, index=True)
+    receipt_path = Column(String(500), nullable=True)
 
     user = relationship("User", backref="expenses")
     account = relationship("Account", backref="expenses")
