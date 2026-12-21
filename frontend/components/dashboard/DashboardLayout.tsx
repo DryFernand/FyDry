@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import ScreenSkeleton from "./ScreenSkeleton";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import Image from "next/image";
@@ -14,7 +15,6 @@ import {
   FileText,
   Settings,
   LogOut,
-  Loader2,
   ArrowLeftRight,
   Plus,
   Target,
@@ -34,8 +34,10 @@ import PlanningView from "./views/PlanningView";
 import CalculatorView from "./views/CalculatorView";
 import SettingsModal from "./SettingsModal";
 import NotificationBell from "./NotificationBell";
-import MobileNavCarousel from "./MobileNavCarousel";
+import MobileTabBar from "./MobileTabBar";
 import OfflineStatus from "./OfflineStatus";
+import SheetSwipeToClose from "./SheetSwipeToClose";
+import FeedbackToast from "./FeedbackToast";
 import { watchAppearance } from "@/lib/appearance";
 import { clearMyQueue, readQueue } from "@/lib/offlineQueue";
 import QuickTransactionModal from "./QuickTransactionModal";
@@ -170,6 +172,27 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
 
   // Modo oscuro (Claro / Oscuro / Automático) solo mientras se está dentro de la app
   useEffect(() => watchAppearance(), []);
+
+  // Título grande estilo iPhone: al bajar y perderse el título de la pantalla, aparece pequeño en la barra de arriba
+  const [compactTitle, setCompactTitle] = useState<string | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const h1 = document.querySelector("main h1");
+      setCompactTitle(h1 && h1.getBoundingClientRect().bottom < 72 ? h1.textContent : null);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    const first = window.setTimeout(check, 400); // la pantalla nueva entra animada
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(first);
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [activeTab]);
 
   // Push: si este navegador ya estaba suscrito, se re-registra (renovaciones del navegador o cambio de cuenta)
   useEffect(() => {
@@ -393,15 +416,9 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
 
   if (isLoadingAuth) {
     return (
-      <div className="min-h-screen bg-zinc-50 flex flex-col items-center justify-center p-4">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-emerald-700 text-white flex items-center justify-center font-bold text-sm shadow-md">
-            FD
-          </div>
-          <div className="flex items-center gap-2 text-zinc-500 text-xs font-medium">
-            <Loader2 className="w-4 h-4 animate-spin text-zinc-900" />
-            <span>Cargando tu espacio financiero...</span>
-          </div>
+      <div className="min-h-screen bg-zinc-50 p-4 sm:p-6 lg:p-8">
+        <div className="max-w-7xl mx-auto">
+          <ScreenSkeleton screen="home" />
         </div>
       </div>
     );
@@ -446,7 +463,7 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
               <span className="font-bold text-sm tracking-tight text-zinc-950 truncate">
                 {t.brand.name}
               </span>
-              <span className="text-[10px] text-zinc-400 font-medium">
+              <span className="text-[11px] text-zinc-400 font-medium">
                 {t.brand.tagline}
               </span>
             </div>
@@ -457,7 +474,7 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
             {navGroups.map((group, groupIdx) => (
               <div key={group.id} className="space-y-1">
                 <div
-                  className={`text-[10px] uppercase tracking-wider font-semibold text-zinc-400 px-3 pb-1 select-none ${
+                  className={`text-[11px] uppercase tracking-wider font-semibold text-zinc-400 px-3 pb-1 select-none ${
                     groupIdx === 0 ? "pt-1" : "pt-2.5"
                   }`}
                 >
@@ -518,7 +535,7 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
                 <span className="text-xs font-semibold text-zinc-900 truncate">
                   {currentUser?.full_name || "Usuario"}
                 </span>
-                <span className="text-[10px] text-zinc-400 truncate">
+                <span className="text-[11px] text-zinc-400 truncate">
                   {currentUser?.email || "usuario@fydry.io"}
                 </span>
               </div>
@@ -548,7 +565,19 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
               className="object-contain"
             />
           </div>
-          <span className="font-bold text-sm text-zinc-950">{t.brand.name}</span>
+          <span className="relative min-w-0">
+            <span
+              className={`block font-bold text-sm text-zinc-950 transition-[opacity,translate] duration-200 ${compactTitle ? "opacity-0 -translate-y-1" : ""}`}
+            >
+              {t.brand.name}
+            </span>
+            <span
+              aria-hidden={!compactTitle}
+              className={`absolute left-0 top-1/2 -translate-y-1/2 max-w-[calc(100vw-14rem)] truncate text-base font-semibold text-zinc-950 transition-opacity duration-200 ${compactTitle ? "opacity-100" : "opacity-0"}`}
+            >
+              {compactTitle}
+            </span>
+          </span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -609,6 +638,8 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
         )}
 
         <OfflineStatus disabled={isDemo} />
+        <SheetSwipeToClose />
+        <FeedbackToast />
 
         {/* Desktop Top Bar with Search, Quick Button & NotificationBell */}
         <div className="hidden md:flex items-center justify-end px-6 lg:px-8 pt-6 pb-2 print:hidden">
@@ -621,7 +652,7 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
             >
               <Search className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{language === "en" ? "Search" : "Buscar"}</span>
-              <kbd className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-zinc-100 text-zinc-500 border border-zinc-200/80">
+              <kbd className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-zinc-100 text-zinc-500 border border-zinc-200/80">
                 Ctrl K
               </kbd>
             </button>
@@ -666,7 +697,7 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
       </div>
 
       {/* Mobile Bottom Navigation Dock */}
-      {/* Dock flotante de vidrio: carrusel de pantallas y, a la derecha, el botón de registrar */}
+      {/* Dock flotante de vidrio: barra de pestañas y, a la derecha, el botón de registrar */}
       <nav
         aria-label="Navegación inferior móvil"
         className={`md:hidden fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 print:hidden transition-transform duration-300 ${hideBottomBar ? "translate-y-[calc(100%+2rem)]" : "translate-y-0"}`}
@@ -674,10 +705,10 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
         <div aria-hidden="true" className="glass-glow pointer-events-none absolute left-1/2 -translate-x-1/2 -bottom-8 w-3/4 h-24" />
         <div className="relative max-w-md mx-auto flex items-center gap-2">
           <div className="glass-dock rounded-full flex-1 min-w-0">
-            {/* Se arrastra para ver todas las pantallas; la que tocas se abre y se centra */}
-            <MobileNavCarousel
+            <MobileTabBar
               items={navGroups.flatMap((group) => group.items)}
               activeId={activeTab}
+              moreLabel={language === "en" ? "More" : "Más"}
               onSelect={(tab) => {
                 setActiveTab(tab);
                 setActiveDraft(null);

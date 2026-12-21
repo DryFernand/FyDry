@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import Switch from "@/components/ui/Switch";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Bot,
@@ -451,14 +452,14 @@ interface ActionCardProps {
 function ActionCard({ action, accounts, taxRate, onConfirm, onCancel }: ActionCardProps) {
   const args = action.arguments || {};
   const money = (n: number, account?: unknown) => formatMoney(n, currencyFor(account, accounts));
-  let title = "Operación Financiera";
+  let title = "Operación financiera";
   let badge = "Acción";
   let icon = <Bot className="w-4 h-4 text-zinc-900" />;
   const details: { label: string; value: string }[] = [];
 
   switch (action.name) {
     case "create_expense": {
-      title = "Registrar Gasto";
+      title = "Registrar gasto";
       badge = "Gasto";
       icon = <ArrowDownRight className="w-4 h-4 text-rose-600" />;
       const amt = Number(args.amount) || 0;
@@ -473,7 +474,7 @@ function ActionCard({ action, accounts, taxRate, onConfirm, onCancel }: ActionCa
       break;
     }
     case "create_income": {
-      title = "Registrar Ingreso";
+      title = "Registrar ingreso";
       badge = "Ingreso";
       icon = <ArrowUpRight className="w-4 h-4 text-green-600" />;
       const amt = Number(args.amount) || 0;
@@ -493,23 +494,23 @@ function ActionCard({ action, accounts, taxRate, onConfirm, onCancel }: ActionCa
       icon = <ArrowRightLeft className="w-4 h-4 text-blue-600" />;
       const amt = Number(args.amount) || 0;
       details.push({ label: "Monto", value: money(amt, args.from_account) });
-      details.push({ label: "Origen", value: args.from_account || "Cuenta Origen" });
-      details.push({ label: "Destino", value: args.to_account || "Cuenta Destino" });
+      details.push({ label: "Origen", value: args.from_account || "Cuenta origen" });
+      details.push({ label: "Destino", value: args.to_account || "Cuenta destino" });
       if (args.description) details.push({ label: "Concepto", value: args.description });
       break;
     }
     case "create_account": {
-      title = "Nueva Cuenta";
+      title = "Nueva cuenta";
       badge = "Cuenta";
       icon = <Wallet className="w-4 h-4 text-purple-600" />;
       details.push({ label: "Nombre", value: args.name || "Cuenta" });
       details.push({ label: "Tipo", value: args.type || "bank" });
       const bal = Number(args.initial_balance) || 0;
-      details.push({ label: "Saldo Inicial", value: formatMoney(bal, args.currency || accounts[0]?.currency || "DOP") });
+      details.push({ label: "Saldo inicial", value: formatMoney(bal, args.currency || accounts[0]?.currency || "DOP") });
       break;
     }
     case "create_budget": {
-      title = "Nuevo Presupuesto";
+      title = "Nuevo presupuesto";
       badge = "Presupuesto";
       icon = <PieChart className="w-4 h-4 text-amber-600" />;
       details.push({
@@ -517,31 +518,31 @@ function ActionCard({ action, accounts, taxRate, onConfirm, onCancel }: ActionCa
         value: findClosestCategory(String(args.category || ""), "expense"),
       });
       const lim = Number(args.limit_amount) || 0;
-      details.push({ label: "Límite Mensual", value: money(lim) });
+      details.push({ label: "Límite mensual", value: money(lim) });
       break;
     }
     case "create_debt": {
-      title = "Registrar Deuda";
+      title = "Registrar deuda";
       badge = "Deuda";
       icon = <CreditCard className="w-4 h-4 text-orange-600" />;
       details.push({ label: "Acreedor", value: args.creditor || "Acreedor" });
       const tot = Number(args.total_amount) || 0;
-      details.push({ label: "Monto Total", value: money(tot) });
-      if (args.due_date) details.push({ label: "Fecha Límite", value: args.due_date });
+      details.push({ label: "Monto total", value: money(tot) });
+      if (args.due_date) details.push({ label: "Fecha límite", value: args.due_date });
       break;
     }
     case "pay_debt": {
-      title = "Abono a Deuda";
-      badge = "Pago Deuda";
+      title = "Abono a deuda";
+      badge = "Pago deuda";
       icon = <Banknote className="w-4 h-4 text-teal-600" />;
       details.push({ label: "Deuda", value: args.debt_id_or_name || "Deuda" });
       const amt = Number(args.amount) || 0;
-      details.push({ label: "Monto Abono", value: money(amt, args.from_account) });
-      details.push({ label: "Cuenta Origen", value: args.from_account || "Cuenta" });
+      details.push({ label: "Monto abono", value: money(amt, args.from_account) });
+      details.push({ label: "Cuenta origen", value: args.from_account || "Cuenta" });
       break;
     }
     case "pay_credit_card": {
-      title = "Pago de Tarjeta";
+      title = "Pago de tarjeta";
       badge = "Tarjeta";
       icon = <CreditCard className="w-4 h-4 text-sky-600" />;
       details.push({ label: "Tarjeta", value: args.card || "Tarjeta" });
@@ -555,7 +556,7 @@ function ActionCard({ action, accounts, taxRate, onConfirm, onCancel }: ActionCa
       break;
     }
     default:
-      title = "Acción del Asistente";
+      title = "Acción del asistente";
       break;
   }
 
@@ -570,7 +571,7 @@ function ActionCard({ action, accounts, taxRate, onConfirm, onCancel }: ActionCa
             {title}
           </span>
         </div>
-        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/60 shrink-0">
+        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/60 shrink-0">
           {badge}
         </span>
       </div>
@@ -578,7 +579,7 @@ function ActionCard({ action, accounts, taxRate, onConfirm, onCancel }: ActionCa
       <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] bg-zinc-50/80 p-2.5 rounded-xl border border-zinc-100">
         {details.map((d, idx) => (
           <div key={idx} className="flex flex-col min-w-0">
-            <span className="text-[10px] text-zinc-400 font-medium">
+            <span className="text-[11px] text-zinc-400 font-medium">
               {stripAsterisks(d.label)}
             </span>
             <span className="text-zinc-800 font-semibold truncate" title={stripAsterisks(d.value)}>
@@ -700,42 +701,42 @@ function getActionIcon(actionType: string) {
 function getActionTitle(actionType: string) {
   switch (actionType) {
     case "expense":
-      return "Registrar Gasto";
+      return "Registrar gasto";
     case "income":
-      return "Registrar Ingreso";
+      return "Registrar ingreso";
     case "transfer":
       return "Transferir Fondos";
     case "account":
-      return "Crear Nueva Cuenta";
+      return "Crear nueva cuenta";
     case "budget":
-      return "Nuevo Presupuesto";
+      return "Nuevo presupuesto";
     case "debt":
-      return "Registrar Deuda";
+      return "Registrar deuda";
     case "pay_debt":
-      return "Abono a Deuda";
+      return "Abono a deuda";
     default:
-      return "Completar Operación";
+      return "Completar operación";
   }
 }
 
 function getSubmitButtonLabel(actionType: string) {
   switch (actionType) {
     case "expense":
-      return "Registrar Gasto";
+      return "Registrar gasto";
     case "income":
-      return "Registrar Ingreso";
+      return "Registrar ingreso";
     case "transfer":
-      return "Registrar Transferencia";
+      return "Registrar transferencia";
     case "account":
-      return "Crear Cuenta";
+      return "Crear cuenta";
     case "budget":
-      return "Crear Presupuesto";
+      return "Crear presupuesto";
     case "debt":
-      return "Registrar Deuda";
+      return "Registrar deuda";
     case "pay_debt":
-      return "Confirmar Abono";
+      return "Confirmar abono";
     default:
-      return "Confirmar Datos";
+      return "Confirmar datos";
   }
 }
 
@@ -850,12 +851,12 @@ function MissingDetailsForm({
             <h4 className="text-xs font-bold text-zinc-900 tracking-tight leading-tight">
               {getActionTitle(action_type)}
             </h4>
-            <p className="text-[10px] text-zinc-500 font-medium">
+            <p className="text-[11px] text-zinc-500 font-medium">
               Completa los datos para registrar en FyDry
             </p>
           </div>
         </div>
-        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200/70 shrink-0 uppercase tracking-wider">
+        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200/70 shrink-0 uppercase tracking-wider">
           {action_type}
         </span>
       </div>
@@ -929,7 +930,7 @@ function MissingDetailsForm({
                             />
                             <span className="truncate max-w-[140px]">{stripAsterisks(acc.name)}</span>
                             <span
-                              className={`text-[10px] ${
+                              className={`text-[11px] ${
                                 isSelected ? "text-zinc-300 font-normal" : "text-zinc-400"
                               }`}
                             >
@@ -940,7 +941,7 @@ function MissingDetailsForm({
                       })}
                     </div>
                     {currentVal && (
-                      <p className="text-[10px] text-zinc-500 font-medium">
+                      <p className="text-[11px] text-zinc-500 font-medium">
                         Cuenta seleccionada: <span className="font-semibold text-zinc-900">{stripAsterisks(currentVal)}</span>
                       </p>
                     )}
@@ -982,7 +983,7 @@ function MissingDetailsForm({
                             key={catName}
                             type="button"
                             onClick={() => handleChange(field.id, catName)}
-                            className={`text-[10px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                            className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
                               isSelected
                                 ? "bg-zinc-900 text-white border-zinc-900 font-medium shadow-2xs"
                                 : "bg-zinc-50 hover:bg-zinc-100 text-zinc-600 border-zinc-200/70"
@@ -1046,7 +1047,7 @@ function MissingDetailsForm({
                             key={sug}
                             type="button"
                             onClick={() => handleChange(field.id, sug)}
-                            className={`text-[10px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                            className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
                               isMatch
                                 ? "bg-zinc-900 text-white border-zinc-900 font-semibold shadow-2xs"
                                 : "bg-zinc-50 hover:bg-zinc-100/90 text-zinc-600 border-zinc-200/80 hover:text-zinc-900"
@@ -1642,8 +1643,8 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
         confirmNote = `Listo, registré el ingreso de ${formatMoney(amount, currencyFor(account, accountsList))} (${description}) en "${category}" en ${account}.`;
       } else if (name === "create_transfer") {
         const amount = parseStrictAmount(args.amount);
-        let fromAccount = String(args.from_account || "Cuenta Origen");
-        let toAccount = String(args.to_account || "Cuenta Destino");
+        let fromAccount = String(args.from_account || "Cuenta origen");
+        let toAccount = String(args.to_account || "Cuenta destino");
         if (accountsList.length > 0) {
           const matchedFrom = findMatchingAccount(fromAccount, accountsList);
           if (!matchedFrom) {
@@ -1669,7 +1670,7 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
         });
         confirmNote = `Listo, registré la transferencia de ${formatMoney(amount, currencyFor(fromAccount, accountsList))} de ${fromAccount} hacia ${toAccount}.`;
       } else if (name === "create_account") {
-        const nameAcc = String(args.name || "Nueva Cuenta");
+        const nameAcc = String(args.name || "Nueva cuenta");
         const accountType = ALLOWED_ACCOUNT_TYPES.has(String(args.type).toLowerCase())
           ? (String(args.type).toLowerCase() as any)
           : "bank";
@@ -2206,12 +2207,12 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
                 fields: [
                   {
                     id: "from_account",
-                    label: "Cuenta de Origen",
+                    label: "Cuenta de origen",
                     type: "account_select",
                   },
                   {
                     id: "to_account",
-                    label: "Cuenta de Destino",
+                    label: "Cuenta de destino",
                     type: "account_select",
                   },
                 ],
@@ -2244,7 +2245,7 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
                   fields: [
                     {
                       id: "from_account",
-                      label: "Cuenta a Debitar",
+                      label: "Cuenta a debitar",
                       type: "account_select",
                     },
                   ],
@@ -2315,7 +2316,7 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => setIsOpen(true)}
-            title="Camila · Asistente de Bienestar Financiero"
+            title="Camila · Asistente de bienestar financiero"
             aria-label="Abrir chat con Camila"
             style={hidden ? { pointerEvents: "none" } : undefined}
             className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-6 right-[max(0.75rem,calc((100vw-28rem)/2))] md:right-6 z-40 w-14 h-14 rounded-full shadow-[0_10px_24px_rgba(70,110,235,0.45)] cursor-pointer overflow-visible"
@@ -2429,7 +2430,7 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
                   </span>
                   <div className="flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                    <span className="text-[10px] text-zinc-500 font-medium">
+                    <span className="text-[11px] text-zinc-500 font-medium">
                       Bienestar Financiero
                     </span>
                   </div>
@@ -2472,7 +2473,7 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
                         <h3 className="text-xs font-semibold text-zinc-900 tracking-tight">
                           Configuración de Camila
                         </h3>
-                        <p className="text-[10px] text-zinc-500 font-medium">
+                        <p className="text-[11px] text-zinc-500 font-medium">
                           Preferencias de ejecución y seguridad
                         </p>
                       </div>
@@ -2500,22 +2501,11 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
                         </p>
                       </div>
 
-                      <button
+                      <Switch
                         id="confirm-actions-toggle"
-                        type="button"
-                        role="switch"
-                        aria-checked={requireConfirmation}
-                        onClick={() => handleToggleConfirmation(!requireConfirmation)}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                          requireConfirmation ? "bg-emerald-700" : "bg-zinc-300"
-                        }`}
-                      >
-                        <span
-                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                            requireConfirmation ? "translate-x-5" : "translate-x-0"
-                          }`}
-                        />
-                      </button>
+                        checked={requireConfirmation}
+                        onChange={(v) => handleToggleConfirmation(v)}
+                      />
                     </div>
                   </div>
 
@@ -2566,7 +2556,7 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
                         accountsList.length > 0 &&
                         shouldShowAccountPills(msg.content) && (
                           <div className="mt-3 pt-2.5 border-t border-zinc-200/70 space-y-1.5">
-                            <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider block">
+                            <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider block">
                               Cuentas disponibles (toca para seleccionar):
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -2584,7 +2574,7 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
                                 >
                                   <Wallet className="w-3.5 h-3.5 text-zinc-400 group-hover:text-emerald-400 shrink-0" />
                                   <span>{stripAsterisks(acc.name)}</span>
-                                  <span className="text-[10px] text-zinc-400 group-hover:text-zinc-300">
+                                  <span className="text-[11px] text-zinc-400 group-hover:text-zinc-300">
                                     · {formatMoney(Number(acc.balance || 0), acc.currency)}
                                   </span>
                                 </button>

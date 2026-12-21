@@ -1,7 +1,7 @@
 // Service Worker para FyDry — la app abre sin conexión y recibe notificaciones push en PC y teléfono
 // ponytail: subir este número cuando cambie el diseño, para que todos los teléfonos descarten la copia
 // sin conexión vieja en su próxima visita con internet. Si se vuelve tedioso, generarlo en cada build.
-const CACHE_NAME = "fydry-shell-v4";
+const CACHE_NAME = "fydry-shell-v6";
 // Páginas que deben abrir sin internet aunque no se hayan visitado en esta sesión
 const SHELL = ["/dashboard", "/login", "/manifest.json", "/logo_vino.png", "/logo_negro.png"];
 // Sin respuesta en este tiempo (señal débil), se usa la copia guardada si existe

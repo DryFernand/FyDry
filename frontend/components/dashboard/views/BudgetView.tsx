@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { confirmAction } from "@/lib/feedback";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Plus,
@@ -586,6 +587,7 @@ export default function BudgetView() {
           allocated: parsedAllocated,
         };
         await updateBudgetApi(editingBudget.id, updatedItem);
+        confirmAction("Cambios guardados");
         setBudgets((prev) =>
           prev.map((item) => (item.id === editingBudget.id ? { ...item, ...updatedItem } : item))
         );
@@ -595,6 +597,7 @@ export default function BudgetView() {
           allocated: parsedAllocated,
           color: "bg-zinc-900",
         });
+        confirmAction("Presupuesto creado");
         setBudgets((prev) => [...prev, created]);
       }
     } catch (err) {
@@ -615,6 +618,7 @@ export default function BudgetView() {
     setFormError(null);
     try {
       await deleteBudgetApi(id);
+      confirmAction("Presupuesto eliminado", "delete");
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "No se pudo eliminar el presupuesto.");
       return;
@@ -656,10 +660,10 @@ export default function BudgetView() {
             <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
               {t.budget.title}
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-zinc-100 text-zinc-700 border border-zinc-200/60 uppercase">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-zinc-100 text-zinc-700 border border-zinc-200/60 uppercase">
               {periodView === "monthly" ? "Mensual" : periodView === "biweekly" ? "Quincenal" : "Semanal"}
             </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
               <RotateCcw className="w-3 h-3 text-emerald-600" />
               <span>Reinicia el día {budgetResetDay}</span>
             </span>
@@ -746,7 +750,7 @@ export default function BudgetView() {
               className="flex items-center gap-1 py-2 px-3 rounded-2xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-semibold transition-all cursor-pointer border border-zinc-200/60"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Ciclo Actual</span>
+              <span>Ciclo actual</span>
             </button>
           )}
 
@@ -765,7 +769,7 @@ export default function BudgetView() {
             className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-700 text-white hover:bg-emerald-800 transition-all font-semibold text-xs shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>{t.budget.adjustLimit || "Nuevo Presupuesto"}</span>
+            <span>{t.budget.adjustLimit || "Nuevo presupuesto"}</span>
           </button>
         </div>
       </div>
@@ -845,7 +849,7 @@ export default function BudgetView() {
                   ? `Presupuesto Quincenal · Q${selectedFortnight} (${monthLabel})`
                   : `Presupuesto Semanal · S${selectedWeek} (${monthLabel})`}
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-100 text-zinc-700 border border-zinc-200/60">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-zinc-100 text-zinc-700 border border-zinc-200/60">
                 <Clock className="w-3 h-3 text-zinc-500" />
                 <span>
                   {daysRemaining === 1
@@ -1011,12 +1015,12 @@ export default function BudgetView() {
 
                   <div className="flex items-center gap-1.5">
                     {hasAcceleratedBurn && (
-                      <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200/60 rounded px-1.5 py-0.5 font-medium">
+                      <span className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200/60 rounded px-1.5 py-0.5 font-medium">
                         Ritmo acelerado
                       </span>
                     )}
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
                         isOver
                           ? "bg-rose-50 text-rose-700"
                           : percentage > 80
@@ -1045,13 +1049,13 @@ export default function BudgetView() {
               <div className="pt-2 border-t border-zinc-100 space-y-2">
                 <div className="flex items-baseline justify-between">
                   <div>
-                    <span className="text-[10px] text-zinc-400 block">Gastado en período</span>
+                    <span className="text-[11px] text-zinc-400 block">Gastado en período</span>
                     <span className={`text-sm font-bold ${isOver ? "text-rose-600" : "text-zinc-950"}`}>
                       {formatMoney(b.spent, budgetCurrency)}
                     </span>
                   </div>
                   <div className="text-right">
-                    <span className="text-[10px] text-zinc-400 block">
+                    <span className="text-[11px] text-zinc-400 block">
                       {periodView === "monthly" ? "Límite Mes" : periodView === "biweekly" ? "Límite Quincenal" : "Límite Semanal"}
                     </span>
                     <span className="text-sm font-bold text-zinc-500">
@@ -1071,7 +1075,7 @@ export default function BudgetView() {
                 </div>
 
                 {periodView !== "monthly" && (
-                  <div className="text-[10px] text-zinc-400 text-right">
+                  <div className="text-[11px] text-zinc-400 text-right">
                     Base mensual: {formatMoney(b.baseMonthlyAllocated, budgetCurrency)}
                   </div>
                 )}
@@ -1130,7 +1134,7 @@ export default function BudgetView() {
       {/* Modal Crear / Editar Presupuesto (Siempre base Mensual) */}
       <AnimatePresence>
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
             <motion.div
               role="dialog"
               aria-modal="true"
@@ -1138,7 +1142,7 @@ export default function BudgetView() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-sm bg-white rounded-3xl border border-zinc-200 shadow-2xl p-6 space-y-4"
+              className="sheet-panel w-full max-w-sm bg-white rounded-3xl border border-zinc-200 shadow-2xl p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -1149,7 +1153,7 @@ export default function BudgetView() {
                     })()}
                   </div>
                   <h3 id="budget-modal-title" className="font-bold text-zinc-950 text-sm">
-                    {editingBudget ? "Editar Límite Mensual" : "Nuevo Presupuesto Mensual"}
+                    {editingBudget ? "Editar límite mensual" : "Nuevo presupuesto mensual"}
                   </h3>
                 </div>
                 <button
@@ -1211,7 +1215,7 @@ export default function BudgetView() {
                     </div>
                   )}
 
-                  <span className="text-[10px] text-zinc-400 mt-1.5 block">
+                  <span className="text-[11px] text-zinc-400 mt-1.5 block">
                     Este monto base se renovará mensualmente y se dividirá en las vistas quincenales y semanales.
                   </span>
                 </div>

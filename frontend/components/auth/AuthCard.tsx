@@ -132,7 +132,7 @@ export default function AuthCard({ initialView = "login" }: AuthCardProps) {
                   : "text-zinc-500 hover:text-zinc-900"
               }`}
             >
-              Iniciar Sesión
+              Iniciar sesión
             </button>
             <button
               type="button"
@@ -143,7 +143,7 @@ export default function AuthCard({ initialView = "login" }: AuthCardProps) {
                   : "text-zinc-500 hover:text-zinc-900"
               }`}
             >
-              Crear Cuenta
+              Crear cuenta
             </button>
           </div>
         )}

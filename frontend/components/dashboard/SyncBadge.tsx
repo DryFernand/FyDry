@@ -4,7 +4,7 @@ import type { MovementItem, TransactionItem } from "./types";
 export default function SyncBadge({ item }: { item: Pick<TransactionItem | MovementItem, "syncStatus" | "syncError"> }) {
   if (item.syncStatus === "pending") {
     return (
-      <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+      <span className="shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
         ⏳ Pendiente de enviar
       </span>
     );
@@ -13,7 +13,7 @@ export default function SyncBadge({ item }: { item: Pick<TransactionItem | Movem
     return (
       <span
         title={item.syncError}
-        className="min-w-0 truncate text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200"
+        className="min-w-0 truncate text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200"
       >
         ⚠️ No se registró: {item.syncError}
       </span>

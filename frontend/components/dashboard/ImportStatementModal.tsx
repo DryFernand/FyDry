@@ -265,7 +265,7 @@ export default function ImportStatementModal({
     if (mapping.date < 0 || mapping.description < 0 || !hasAmount) {
       setError(
         tr(
-          "Asigna al menos Fecha, Descripción y Monto (o Débito/Crédito).",
+          "Asigna al menos fecha, descripción y monto (o Débito/Crédito).",
           "Assign at least Date, Description, and Amount (or Debit/Credit)."
         )
       );
@@ -319,7 +319,7 @@ export default function ImportStatementModal({
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs"
+          className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs"
           onClick={handleClose}
         >
           <motion.div
@@ -331,7 +331,7 @@ export default function ImportStatementModal({
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.16 }}
             onClick={(e) => e.stopPropagation()}
-            className={`w-full ${
+            className={`sheet-panel w-full ${
               step === 3 ? "max-w-4xl" : "max-w-xl"
             } bg-white rounded-3xl border border-zinc-200 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]`}
           >
@@ -507,7 +507,7 @@ export default function ImportStatementModal({
 
                   <div className="border border-zinc-200 rounded-2xl overflow-x-auto">
                     <table className="w-full text-xs text-left">
-                      <thead className="bg-zinc-50 border-b border-zinc-200 text-[10px] uppercase tracking-wider text-zinc-500">
+                      <thead className="bg-zinc-50 border-b border-zinc-200 text-[11px] uppercase tracking-wider text-zinc-500">
                         <tr>
                           <th className="p-2.5 w-8">
                             <input
@@ -554,12 +554,12 @@ export default function ImportStatementModal({
                                   {row.description}
                                 </div>
                                 {row.isDuplicate && (
-                                  <span className="inline-block mt-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/70">
+                                  <span className="inline-block mt-0.5 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/70">
                                     {tr("Posible duplicado", "Possible duplicate")}
                                   </span>
                                 )}
                                 {row.error && (
-                                  <span className="inline-block mt-0.5 text-[10px] font-medium text-rose-600">
+                                  <span className="inline-block mt-0.5 text-[11px] font-medium text-rose-600">
                                     {row.error}
                                   </span>
                                 )}

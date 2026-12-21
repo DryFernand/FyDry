@@ -280,7 +280,7 @@ export default function PaymentCalendar({ currency = "DOP" }: PaymentCalendarPro
               {weekdays.map((day) => (
                 <div
                   key={day}
-                  className="text-center text-[10px] font-semibold uppercase tracking-wider text-zinc-400 py-1"
+                  className="text-center text-[11px] font-semibold uppercase tracking-wider text-zinc-400 py-1"
                 >
                   {day}
                 </div>
@@ -327,7 +327,7 @@ export default function PaymentCalendar({ currency = "DOP" }: PaymentCalendarPro
                           />
                         ))}
                         {dayEvents.length > 4 && (
-                          <span className="text-[9px] text-zinc-400 font-semibold">
+                          <span className="text-[11px] text-zinc-400 font-semibold">
                             +{dayEvents.length - 4}
                           </span>
                         )}
@@ -381,10 +381,10 @@ export default function PaymentCalendar({ currency = "DOP" }: PaymentCalendarPro
             </div>
 
             {/* Legend */}
-            <div className="flex flex-wrap items-center gap-4 pt-3 mt-3 border-t border-zinc-100 text-[10px] text-zinc-500">
+            <div className="flex flex-wrap items-center gap-4 pt-3 mt-3 border-t border-zinc-100 text-[11px] text-zinc-500">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-rose-500" />
-                {tr("Salida / Pago", "Outflow / Payment")}
+                {tr("Salida / pago", "Outflow / Payment")}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
@@ -392,7 +392,7 @@ export default function PaymentCalendar({ currency = "DOP" }: PaymentCalendarPro
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-amber-500" />
-                {tr("Corte / Aviso", "Cutoff / Info")}
+                {tr("Corte / aviso", "Cutoff / Info")}
               </span>
             </div>
           </div>

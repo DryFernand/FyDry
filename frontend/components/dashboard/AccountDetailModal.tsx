@@ -110,7 +110,7 @@ export default function AccountDetailModal({
   if (overdraft > 0) details.push({ label: "Sobregiro", value: formatMoney(overdraft, acc.currency) });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs" onClick={onClose}>
+    <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs" onClick={onClose}>
       <motion.div
         role="dialog"
         aria-modal="true"
@@ -118,7 +118,7 @@ export default function AccountDetailModal({
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-white rounded-3xl border border-zinc-200 shadow-2xl max-h-[90vh] overflow-y-auto"
+        className="sheet-panel w-full max-w-md bg-white rounded-3xl border border-zinc-200 shadow-2xl max-h-[90vh] overflow-y-auto"
       >
         <div className="p-5 space-y-4">
           <div className="flex items-start justify-between gap-3">
@@ -144,7 +144,7 @@ export default function AccountDetailModal({
           <div className="grid grid-cols-2 gap-2">
             {details.map((d) => (
               <div key={d.label} className="rounded-xl bg-zinc-50 border border-zinc-200/60 px-3 py-2">
-                <div className="text-[10px] text-zinc-400 uppercase tracking-wide">{d.label}</div>
+                <div className="text-[11px] text-zinc-400 uppercase tracking-wide">{d.label}</div>
                 <div className="text-sm font-semibold text-zinc-900">{d.value}</div>
               </div>
             ))}
@@ -174,7 +174,7 @@ export default function AccountDetailModal({
                   {formatMoney(activeStatement.payment_no_interest, activeStatement.currency || acc.currency)}
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-[10px] text-emerald-900/80">
+              <div className="grid grid-cols-2 gap-2 text-[11px] text-emerald-900/80">
                 <div>
                   {isEn ? "Last cutoff:" : "Último corte:"} {activeStatement.last_cutoff_date}
                 </div>
@@ -188,7 +188,7 @@ export default function AccountDetailModal({
                   </div>
                 )}
               </div>
-              <p className="text-[10px] text-zinc-500">
+              <p className="text-[11px] text-zinc-500">
                 {isEn
                   ? "Estimated based on transactions recorded in FyDry"
                   : "Estimado según los movimientos registrados en FyDry"}
@@ -200,7 +200,7 @@ export default function AccountDetailModal({
           <div>
             <div className="flex items-center justify-between mb-2">
               <h4 className="text-xs font-bold text-zinc-900">Movimientos del mes</h4>
-              <span className="text-[10px] text-zinc-400">{cycleLabel}</span>
+              <span className="text-[11px] text-zinc-400">{cycleLabel}</span>
             </div>
             {loading ? (
               <p className="text-[11px] text-zinc-400 py-4 text-center">Cargando…</p>
@@ -216,7 +216,7 @@ export default function AccountDetailModal({
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs font-medium text-zinc-900 truncate">{r.description}</p>
-                        <p className="text-[10px] text-zinc-400">{new Date(r.date).toLocaleDateString("es-DO", { day: "2-digit", month: "short" })}</p>
+                        <p className="text-[11px] text-zinc-400">{new Date(r.date).toLocaleDateString("es-DO", { day: "2-digit", month: "short" })}</p>
                       </div>
                     </div>
                     <span className={`text-xs font-semibold shrink-0 ${r.amount >= 0 ? "text-green-700" : "text-zinc-900"}`}>

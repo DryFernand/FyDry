@@ -16,11 +16,11 @@ import {
 
 const features = [
   {
-    title: "Detección de Fugas y Gastos Hormiga",
+    title: "Detección de fugas y gastos hormiga",
     description:
       "Agrupa tus gastos pequeños de los últimos 30 días y detecta cargos que se repiten cada mes con el mismo monto, para que decidas qué cortar.",
     icon: TrendingDown,
-    tag: "Ahorro Inteligente",
+    tag: "Ahorro inteligente",
     colSpan: "md:col-span-2",
     preview: (
       <div className="mt-4 p-3 rounded-lg bg-zinc-50 border border-zinc-200/80 text-xs">
@@ -29,9 +29,9 @@ const features = [
           <span className="text-amber-600 font-semibold">-RD$ 1,650/mes</span>
         </div>
         <div className="flex gap-2">
-          <span className="px-2 py-1 bg-white rounded border border-zinc-200 text-[10px] text-zinc-700">Netflix</span>
-          <span className="px-2 py-1 bg-white rounded border border-zinc-200 text-[10px] text-zinc-700">Gimnasio</span>
-          <span className="px-2 py-1 bg-white rounded border border-zinc-200 text-[10px] text-zinc-700">iCloud</span>
+          <span className="px-2 py-1 bg-white rounded border border-zinc-200 text-[11px] text-zinc-700">Netflix</span>
+          <span className="px-2 py-1 bg-white rounded border border-zinc-200 text-[11px] text-zinc-700">Gimnasio</span>
+          <span className="px-2 py-1 bg-white rounded border border-zinc-200 text-[11px] text-zinc-700">iCloud</span>
         </div>
       </div>
     ),
@@ -47,12 +47,12 @@ const features = [
       <div className="mt-4 p-3 rounded-lg bg-zinc-900 text-white text-xs font-mono">
         <div className="text-zinc-400">&gt; Entrada rápida:</div>
         <div className="text-emerald-400 mt-1">&quot;Uber al aeropuerto 850&quot;</div>
-        <div className="text-zinc-300 text-[10px] mt-2">✓ Listo para confirmar: Transporte</div>
+        <div className="text-zinc-300 text-[11px] mt-2">✓ Listo para confirmar: Transporte</div>
       </div>
     ),
   },
   {
-    title: "Diseño Libre de Estrés (Modo Paz Mental)",
+    title: "Diseño libre de estrés (modo Paz Mental)",
     description:
       "Tu saldo disponible menos los gastos fijos pendientes y el aporte a tus metas, repartido entre los días que quedan: cuánto puedes gastar hoy.",
     icon: Sparkles,
@@ -66,7 +66,7 @@ const features = [
     ),
   },
   {
-    title: "Presupuestos Flexibles y Metas Claras",
+    title: "Presupuestos flexibles y metas claras",
     description:
       "Presupuestos mensuales por categoría con el día de reinicio que prefieras, alertas al 80% y metas de ahorro con fecha objetivo.",
     icon: SlidersHorizontal,
@@ -75,14 +75,14 @@ const features = [
     preview: (
       <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
         <div className="p-2.5 rounded bg-zinc-50 border border-zinc-200">
-          <div className="text-[10px] text-zinc-500">Meta Fondo Emergencia</div>
+          <div className="text-[11px] text-zinc-500">Meta Fondo Emergencia</div>
           <div className="text-xs font-bold text-zinc-900 mt-1">75% Completado</div>
           <div className="w-full bg-zinc-200 rounded-full h-1.5 mt-2">
             <motion.div className="bg-zinc-900 h-1.5 rounded-full" initial={{ width: 0 }} whileInView={{ width: "75%" }} viewport={{ once: true }} transition={{ duration: 1.2, delay: 0.3 }} />
           </div>
         </div>
         <div className="p-2.5 rounded bg-zinc-50 border border-zinc-200">
-          <div className="text-[10px] text-zinc-500">Presupuesto Supermercado</div>
+          <div className="text-[11px] text-zinc-500">Presupuesto Supermercado</div>
           <div className="text-xs font-bold text-zinc-900 mt-1">RD$ 9,000 / 12,000</div>
           <div className="w-full bg-zinc-200 rounded-full h-1.5 mt-2">
             <motion.div className="bg-emerald-500 h-1.5 rounded-full" initial={{ width: 0 }} whileInView={{ width: "75%" }} viewport={{ once: true }} transition={{ duration: 1.2, delay: 0.45 }} />

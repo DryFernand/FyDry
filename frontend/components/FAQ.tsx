@@ -26,7 +26,7 @@ const faqs = [
       "Sí, tus datos te pertenecen. Desde Reportes puedes exportar tus transacciones a CSV (se abre en Excel) o imprimir el reporte en PDF.",
   },
   {
-    question: "¿Qué es el 'Modo Paz Mental'?",
+    question: "¿Qué es el 'modo Paz Mental'?",
     answer:
       "Es la vista Plan y Metas: toma el dinero de tus cuentas (sin tarjetas ni ahorros), le resta los gastos fijos que faltan este periodo y el aporte a tus metas, y lo divide entre los días que quedan. Así sabes cuánto puedes gastar hoy. Además te da un puntaje de 0 a 100.",
   },

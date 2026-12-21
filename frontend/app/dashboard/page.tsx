@@ -2,7 +2,7 @@ import { Metadata } from "next";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 
 export const metadata: Metadata = {
-  title: "Panel de Control | FyDry",
+  title: "Panel de control | FyDry",
   description: "Administra tus finanzas, cuentas, gastos, ingresos, presupuestos y deudas en FyDry.",
 };
 

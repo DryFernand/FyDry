@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import { confirmAction } from "@/lib/feedback";
+import SegmentedControl from "@/components/ui/SegmentedControl";
 import SyncBadge from "@/components/dashboard/SyncBadge";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -10,13 +12,11 @@ import {
   PiggyBank,
   Search,
   Trash2,
-  Edit3,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
   Wallet,
   Calendar,
-  Layers,
   RotateCcw,
   Briefcase,
   Clock,
@@ -341,6 +341,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
           date: incomeDate || editingIncome.date,
         };
         await updateIncomeApi(editingIncome.id, updatedItem);
+        confirmAction("Cambios guardados");
         setIncomes((prev) =>
           prev.map((item) => (item.id === editingIncome.id ? { ...item, ...updatedItem } : item))
         );
@@ -354,6 +355,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
           type: "income",
           date: initialDraft?.date || incomeDate || todayISO(),
         });
+        confirmAction("Ingreso registrado");
         setIncomes((prev) => [created, ...prev]);
       }
     } catch (err) {
@@ -379,6 +381,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
     setFormError(null);
     try {
       await deleteTransactionApi(id);
+      confirmAction("Ingreso eliminado", "delete");
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "No se pudo eliminar el ingreso.");
       return;
@@ -423,7 +426,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
             </span>
             {scope === "all" && (
               <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60">
-                Historial Completo
+                Historial completo
               </span>
             )}
           </div>
@@ -434,32 +437,16 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Scope Selector: Ciclo vs Historial */}
-          <div className="flex items-center bg-zinc-100/90 rounded-2xl p-1 border border-zinc-200/60 shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setScope("cycle")}
-              className={`flex items-center gap-1.5 py-1.5 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                scope === "cycle"
-                  ? "bg-white text-zinc-950 shadow-2xs font-bold"
-                  : "text-zinc-600 hover:text-zinc-950"
-              }`}
-            >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Por Ciclo</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setScope("all")}
-              className={`flex items-center gap-1.5 py-1.5 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                scope === "all"
-                  ? "bg-white text-zinc-950 shadow-2xs font-bold"
-                  : "text-zinc-600 hover:text-zinc-950"
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Historial Completo</span>
-            </button>
-          </div>
+          <SegmentedControl
+            label="Período"
+            className="w-full sm:w-64"
+            value={scope}
+            onChange={setScope}
+            segments={[
+              { value: "cycle", label: "Por ciclo" },
+              { value: "all", label: "Historial completo" },
+            ]}
+          />
 
           {/* Navegador de Meses (visible cuando scope === "cycle") */}
           {scope === "cycle" && (
@@ -497,7 +484,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
               title="Volver al ciclo actual"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Ciclo Actual</span>
+              <span className="hidden sm:inline">Ciclo actual</span>
             </button>
           )}
 
@@ -520,7 +507,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
             <span className="text-xs font-semibold text-zinc-500">
               {scope === "cycle" ? t.incomes.totalIncomesMonth : "Ingresos en Pantalla"}
             </span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200/60">
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200/60">
               Ciclo
             </span>
           </div>
@@ -538,7 +525,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-zinc-500">Fuente Principal</span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
               Categoría
             </span>
           </div>
@@ -573,8 +560,8 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
         {/* Tarjeta 3: Ticket Promedio por Depósito */}
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500">Ticket Promedio</span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
+            <span className="text-xs font-semibold text-zinc-500">Ticket promedio</span>
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
               Por Entrada
             </span>
           </div>
@@ -589,8 +576,8 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
         {/* Tarjeta 4: Historial Total Acumulado */}
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500">Historial Total</span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
+            <span className="text-xs font-semibold text-zinc-500">Historial total</span>
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
               Historial
             </span>
           </div>
@@ -599,7 +586,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
           </div>
           <div className="text-[11px] text-zinc-400 flex items-center justify-between">
             <span>Todos los períodos registrados</span>
-            <span className="text-[10px] font-medium text-zinc-500 bg-zinc-50 px-1.5 py-0.5 rounded border border-zinc-200/40">
+            <span className="text-[11px] font-medium text-zinc-500 bg-zinc-50 px-1.5 py-0.5 rounded border border-zinc-200/40">
               Día {budgetResetDay}
             </span>
           </div>
@@ -664,7 +651,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
         </div>
 
         {/* Income Streams List */}
-        <div className="divide-y divide-zinc-100 pt-2">
+        <div className="ios-list pt-2">
           {filteredIncomes.map((inc) => {
             const CategoryIcon = getIncomeCategoryIcon(inc.category);
             return (
@@ -679,13 +666,12 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-zinc-950 group-hover:text-zinc-700 truncate">
+                      <span className="text-sm font-semibold text-zinc-950 truncate">
                         {inc.description}
                       </span>
                       <SyncBadge item={inc} />
-                      <Edit3 className="hidden sm:inline w-3 h-3 text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
                     </div>
-                    <div className="text-[11px] text-zinc-400 flex items-center gap-1.5">
+                    <div className="text-[13px] text-zinc-400 flex items-center gap-1.5">
                       <span className="hidden sm:inline font-medium text-zinc-600">{inc.category}</span>
                       <span className="hidden sm:inline">•</span>
                       <span className="hidden sm:inline">{inc.account}</span>
@@ -696,13 +682,14 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
                 </div>
 
                 <div className="text-right shrink-0 pl-2">
-                  <div className="text-xs font-bold text-green-600">
+                  <div className="text-sm font-semibold text-green-600">
                     +{formatMoney(inc.amount, accounts.find((a) => a.name === inc.account)?.currency || mainCurrency)}
                   </div>
-                  <span className="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-md bg-green-50 text-green-700 font-semibold">
+                  <span className="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-md bg-green-50 text-green-700 font-semibold">
                     {t.incomes.credited}
                   </span>
                 </div>
+                <ChevronRight className="w-4 h-4 text-zinc-300 shrink-0 ml-1" aria-hidden="true" />
               </div>
             );
           })}
@@ -730,7 +717,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
       {/* Add / Edit Income Modal */}
       <AnimatePresence>
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
             <motion.div
               role="dialog"
               aria-modal="true"
@@ -738,7 +725,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto"
+              className="sheet-panel w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -747,7 +734,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
                   </div>
                   <div>
                     <h3 id="income-modal-title" className="text-lg font-bold text-zinc-950">
-                      {editingIncome ? "Editar Ingreso" : t.incomes.modalTitle}
+                      {editingIncome ? "Editar ingreso" : t.incomes.modalTitle}
                     </h3>
                     <p className="text-[11px] text-zinc-500 truncate max-w-[200px]">{cat}</p>
                   </div>
@@ -776,7 +763,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
                     required
                     value={desc}
                     onChange={(e) => setDesc(e.target.value)}
-                    placeholder="Ej. Nómina mensual, Proyecto cliente, Dividendos..."
+                    placeholder="Ej. Nómina mensual, proyecto cliente, dividendos..."
                     className="w-full px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-xs placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors shadow-2xs"
                   />
                 </div>
@@ -821,7 +808,7 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
-                      Fecha del Ingreso
+                      Fecha del ingreso
                     </label>
                     <input
                       type="date"
@@ -863,9 +850,9 @@ export default function IncomesView({ initialDraft, onClearDraft }: IncomesViewP
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 font-bold text-zinc-900 text-xs">
                         <TrendingUp className="w-4 h-4 text-green-600" />
-                        <span>Simulación de Saldo</span>
+                        <span>Simulación de saldo</span>
                       </div>
-                      <span className="text-[10px] font-semibold text-zinc-500 bg-zinc-200/60 px-2 py-0.5 rounded-full">
+                      <span className="text-[11px] font-semibold text-zinc-500 bg-zinc-200/60 px-2 py-0.5 rounded-full">
                         {selectedAcc.name}
                       </span>
                     </div>

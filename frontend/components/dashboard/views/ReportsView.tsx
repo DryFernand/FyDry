@@ -543,7 +543,7 @@ export default function ReportsView() {
               <div className="text-lg font-bold text-zinc-950">
                 {money(totalIncomes)}
               </div>
-              <div className="text-[10px] text-zinc-500 font-medium">
+              <div className="text-[11px] text-zinc-500 font-medium">
                 {language === "es" ? `${filteredIncomes.length} ${filteredIncomes.length === 1 ? "ingreso registrado" : "ingresos registrados"}` : `${filteredIncomes.length} recorded income${filteredIncomes.length === 1 ? "" : "s"}`}
               </div>
               {reportScope === "current_cycle" && <DeltaBadge current={totalIncomes} previous={prevIncomes} goodWhenUp language={lang} />}
@@ -554,7 +554,7 @@ export default function ReportsView() {
               <div className="text-lg font-bold text-zinc-950">
                 {money(totalExpenses)}
               </div>
-              <div className="text-[10px] text-zinc-500">
+              <div className="text-[11px] text-zinc-500">
                 {totalIncomes > 0 ? Math.round((totalExpenses / totalIncomes) * 100) : 0}% {language === "es" ? "del ingreso" : "of income"}
               </div>
               {reportScope === "current_cycle" && <DeltaBadge current={totalExpenses} previous={prevExpenses} goodWhenUp={false} language={lang} />}
@@ -569,7 +569,7 @@ export default function ReportsView() {
               >
                 {money(netFlow)}
               </div>
-              <div className="text-[10px] text-zinc-500 font-semibold">
+              <div className="text-[11px] text-zinc-500 font-semibold">
                 {netFlow >= 0
                   ? (language === "es" ? "Superávit Positivo" : "Positive Surplus")
                   : (language === "es" ? "Déficit Operativo" : "Operating Deficit")}
@@ -579,7 +579,7 @@ export default function ReportsView() {
             <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80 space-y-1">
               <span className="text-[11px] font-semibold text-zinc-500">{t.reports.savingsRate}</span>
               <div className="text-lg font-bold text-zinc-950">{savingsRate}%</div>
-              <div className="text-[10px] text-zinc-500">
+              <div className="text-[11px] text-zinc-500">
                 {money(savings.net)} {language === "es" ? "a cuentas de ahorro" : "to savings accounts"}
               </div>
             </div>
@@ -591,7 +591,7 @@ export default function ReportsView() {
               <div className="text-lg font-bold text-zinc-950">
                 {money(netWorth)}
               </div>
-              <div className="text-[10px] text-zinc-500 font-medium">
+              <div className="text-[11px] text-zinc-500 font-medium">
                 {language === "es" ? `Cuentas en ${mainCurrency} - deudas` : `${mainCurrency} accounts - debts`}
               </div>
             </div>
@@ -603,7 +603,7 @@ export default function ReportsView() {
               <div className="text-lg font-bold text-zinc-950">
                 {dtiRatio}%
               </div>
-              <div className="text-[10px] text-zinc-500 font-medium">
+              <div className="text-[11px] text-zinc-500 font-medium">
                 {language === "es" ? "Cuotas de Deuda / Ingreso" : "Debt Payments / Income"}
               </div>
             </div>
@@ -717,10 +717,10 @@ export default function ReportsView() {
                   {topExpenses.map((e, i) => (
                     <li key={e.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
                       <span className="flex items-center gap-2 min-w-0">
-                        <span className="w-5 h-5 rounded-full bg-zinc-100 text-[10px] font-bold text-zinc-600 flex items-center justify-center shrink-0">{i + 1}</span>
+                        <span className="w-5 h-5 rounded-full bg-zinc-100 text-[11px] font-bold text-zinc-600 flex items-center justify-center shrink-0">{i + 1}</span>
                         <span className="min-w-0">
                           <span className="block font-semibold text-zinc-900 truncate">{e.description}</span>
-                          <span className="block text-[10px] text-zinc-400 truncate">{e.date} · {e.category}</span>
+                          <span className="block text-[11px] text-zinc-400 truncate">{e.date} · {e.category}</span>
                         </span>
                       </span>
                       <span className="font-bold text-zinc-900 tabular-nums whitespace-nowrap">{money(e.amount)}</span>
@@ -799,7 +799,7 @@ export default function ReportsView() {
                 {healthTier}
               </div>
               <div className="space-y-0.5">
-                <div className="text-[10px] uppercase font-semibold text-zinc-400 tracking-wider">
+                <div className="text-[11px] uppercase font-semibold text-zinc-400 tracking-wider">
                   {language === "es" ? "Diagnóstico Algorítmico FyDry" : "FyDry Algorithmic Diagnostic"}
                 </div>
                 <div className="text-sm sm:text-base font-bold text-white tracking-tight">

@@ -334,7 +334,7 @@ export default function CategoriesSettings() {
                   <span className="text-zinc-600 truncate">{rule.category}</span>
                 </div>
                 <span
-                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
                     rule.kind === "income"
                       ? "bg-emerald-50 text-emerald-700 border border-emerald-200/60"
                       : "bg-zinc-100 text-zinc-600 border border-zinc-200/60"

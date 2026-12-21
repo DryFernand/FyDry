@@ -20,13 +20,13 @@ const employmentTypes = [
   },
   {
     id: "freelance",
-    title: "Freelancer / Autónomo",
+    title: "Freelancer / autónomo",
     desc: "Presto servicios independientes y tengo ingresos variables.",
     icon: Laptop,
   },
   {
     id: "business_owner",
-    title: "Dueño de Negocio / Emprendedor",
+    title: "Dueño de negocio / emprendedor",
     desc: "Gestiono una empresa, comercio o proyecto propio.",
     icon: Store,
   },
@@ -113,7 +113,7 @@ export default function StepWork({
           type="text"
           value={formData.industry_or_role}
           onChange={(e) => updateData({ industry_or_role: e.target.value })}
-          placeholder="Ej. Desarrollador, Diseñador, Marketing, Salud, Ventas"
+          placeholder="Ej. Desarrollador, diseñador, marketing, salud, ventas"
           className="w-full px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-xs placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors shadow-2xs"
         />
       </div>

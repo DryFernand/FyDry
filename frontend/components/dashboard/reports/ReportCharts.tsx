@@ -157,12 +157,12 @@ export function CategoryBars({
 export function DeltaBadge({ current, previous, goodWhenUp, language }: { current: number; previous: number; goodWhenUp: boolean; language: "es" | "en" }) {
   const es = language === "es";
   if (previous <= 0) {
-    return <span className="text-[10px] text-zinc-400">{es ? "Sin periodo anterior para comparar" : "No previous period"}</span>;
+    return <span className="text-[11px] text-zinc-400">{es ? "Sin periodo anterior para comparar" : "No previous period"}</span>;
   }
   const change = Math.round(((current - previous) / previous) * 100);
   if (change === 0) {
     return (
-      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-zinc-500">
+      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-500">
         <Minus className="w-3 h-3" aria-hidden="true" /> {es ? "Igual que el periodo anterior" : "Same as previous"}
       </span>
     );
@@ -171,7 +171,7 @@ export function DeltaBadge({ current, previous, goodWhenUp, language }: { curren
   const good = up === goodWhenUp;
   const Icon = up ? ArrowUpRight : ArrowDownRight;
   return (
-    <span className={`inline-flex items-center gap-1 text-[10px] font-semibold ${good ? "text-green-700" : "text-rose-700"}`}>
+    <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${good ? "text-green-700" : "text-rose-700"}`}>
       <Icon className="w-3 h-3" aria-hidden="true" />
       {up ? "+" : ""}
       {change}% {es ? "vs. periodo anterior" : "vs. previous period"}

@@ -9,7 +9,7 @@ import { PlanScreen, ChatScreen, AccountsScreen } from "./AppScreens";
 const steps = [
   {
     icon: Wallet,
-    kicker: "Plan y Metas",
+    kicker: "Plan y metas",
     title: "Sabe cuánto puedes gastar hoy",
     text: "FyDry toma tu saldo, descuenta los gastos fijos que faltan y lo que quieres ahorrar, y te dice un número para hoy. Sin fórmulas.",
     bullets: ["Puntaje Paz Mental de 0 a 100", "Gastos hormiga de los últimos 30 días", "Metas de ahorro con fecha"],

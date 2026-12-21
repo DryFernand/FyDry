@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { confirmAction } from "@/lib/feedback";
+import Switch from "@/components/ui/Switch";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Calculator,
@@ -102,18 +104,7 @@ function withAccount(plan: PlanData, accountId: string, real: AccountItem[]): Pl
 }
 
 function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors cursor-pointer ${checked ? "bg-emerald-700" : "bg-zinc-300"}`}
-    >
-      <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-4" : "translate-x-0.5"}`} />
-    </button>
-  );
+  return <Switch checked={checked} onChange={onChange} label={label} />;
 }
 
 export default function CalculatorView() {
@@ -283,6 +274,7 @@ export default function CalculatorView() {
         },
       };
       const saved = await savePlanApi(planName.trim() || autoPlanName(), data, planId || undefined);
+      confirmAction("Planificación guardada");
       setPlanId(saved.id);
       setMessage({ ok: true, text: planId ? "Cambios guardados en el historial." : "Planificación guardada en el historial." });
     } catch (err) {
@@ -349,6 +341,7 @@ export default function CalculatorView() {
     if (!pendingDelete) return;
     try {
       await deletePlanApi(pendingDelete.id);
+      confirmAction("Planificación eliminada", "delete");
       setHistory((h) => h.filter((x) => x.id !== pendingDelete.id));
       if (planId === pendingDelete.id) setPlanId(null);
     } catch (err) {
@@ -511,9 +504,9 @@ export default function CalculatorView() {
                             <button type="button" onClick={() => openExpense(acc.id, e)} className="flex-1 min-w-0 text-left cursor-pointer">
                               <div className="text-xs font-semibold text-zinc-900 truncate">
                                 {e.label || "Gasto"}
-                                {e.kind === "ahorro" && <span className="ml-1 text-[10px] text-zinc-400">(ahorro)</span>}
+                                {e.kind === "ahorro" && <span className="ml-1 text-[11px] text-zinc-400">(ahorro)</span>}
                               </div>
-                              {e.applyTax && <div className="text-[10px] text-amber-700">Impuesto DGII{er ? ` +${money(er.tax)}` : ""}</div>}
+                              {e.applyTax && <div className="text-[11px] text-amber-700">Impuesto DGII{er ? ` +${money(er.tax)}` : ""}</div>}
                             </button>
                             <span className="text-xs font-bold text-zinc-900 shrink-0">{money(amt(e.amount))}</span>
                             <button type="button" className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0" aria-label="Quitar gasto" onClick={() => update((p) => ({ ...p, expenses: p.expenses.filter((x) => x.id !== e.id) }))}>
@@ -551,7 +544,7 @@ export default function CalculatorView() {
                               <ArrowRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
                               <div className="min-w-0">
                                 <div className="text-xs font-semibold text-zinc-900 truncate">{toName}</div>
-                                <div className="text-[10px] text-zinc-400">{t.mode === "rest" ? "El resto" : "Monto fijo"}{t.applyTax && tr ? ` · imp. ${money(tr.tax)}` : ""}</div>
+                                <div className="text-[11px] text-zinc-400">{t.mode === "rest" ? "El resto" : "Monto fijo"}{t.applyTax && tr ? ` · imp. ${money(tr.tax)}` : ""}</div>
                               </div>
                             </button>
                             <span className="text-xs font-bold text-zinc-900 shrink-0">{money(tr?.amount || 0)}</span>
@@ -607,12 +600,12 @@ export default function CalculatorView() {
                         <span>→ Transferir a {t.to}</span>
                         <span className="font-semibold whitespace-nowrap">{money(t.amount)}</span>
                       </div>
-                      {t.tax > 0 && <div className="text-[10px] text-sky-700/80 text-right">+ impuesto {money(t.tax)}</div>}
+                      {t.tax > 0 && <div className="text-[11px] text-sky-700/80 text-right">+ impuesto {money(t.tax)}</div>}
                     </div>
                   ))}
                   {summaryView === "preview" ? (
                     <>
-                      <div className="text-[10px] text-zinc-500">Disponible antes de pagar. Gastos planificados:</div>
+                      <div className="text-[11px] text-zinc-500">Disponible antes de pagar. Gastos planificados:</div>
                       {r.expenses.length === 0 && <div className="text-zinc-400">Ninguno</div>}
                       {r.expenses.map((e) => (
                         <div key={e.id} className="flex justify-between text-zinc-600">
@@ -668,7 +661,7 @@ export default function CalculatorView() {
       {/* Modal crear/editar (ingreso, cuenta, gasto, transferencia) */}
       <AnimatePresence>
         {modal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
             <motion.div
               role="dialog"
               aria-modal="true"
@@ -676,7 +669,7 @@ export default function CalculatorView() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+              className="sheet-panel w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <h3 id="calc-modal-title" className="font-bold text-zinc-950 text-base">{modalTitle}</h3>
@@ -791,8 +784,8 @@ export default function CalculatorView() {
 
       {/* Historial */}
       {historyOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setHistoryOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-labelledby="calc-history-title" className="w-full max-w-lg bg-white rounded-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setHistoryOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="calc-history-title" className="sheet-panel w-full max-w-lg bg-white rounded-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 id="calc-history-title" className="text-base font-bold text-zinc-950">Planificaciones guardadas</h3>
               <button type="button" aria-label="Cerrar historial" className="p-1.5 rounded-lg text-zinc-400 hover:bg-zinc-100 cursor-pointer" onClick={() => setHistoryOpen(false)}>
@@ -851,11 +844,11 @@ function AccountFooter({ result }: { result: AccountResult }) {
     <div className="pt-3 border-t border-zinc-100 space-y-1.5">
       <div className="grid grid-cols-2 gap-3 text-xs">
         <div>
-          <div className="text-[10px] text-zinc-500">Tendrá antes de pagar</div>
+          <div className="text-[11px] text-zinc-500">Tendrá antes de pagar</div>
           <div className={`font-bold ${result.beforeExpenses < 0 ? "text-rose-600" : "text-zinc-900"}`}>{money(result.beforeExpenses)}</div>
         </div>
         <div className="text-right">
-          <div className="text-[10px] text-zinc-500">Queda al final</div>
+          <div className="text-[11px] text-zinc-500">Queda al final</div>
           <div className={`text-base font-extrabold ${result.final < 0 ? "text-rose-600" : "text-green-700"}`}>{money(result.final)}</div>
         </div>
       </div>

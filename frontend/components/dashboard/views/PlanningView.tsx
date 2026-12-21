@@ -174,7 +174,7 @@ export default function PlanningView() {
     <div className="space-y-6">
       <div className={`${card} sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-950">{tr("Plan y Metas", "Plan & Goals")}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-950">{tr("Plan y metas", "Plan & Goals")}</h1>
           <p className="text-xs text-zinc-500 mt-1">
             {tr(
               "Cuánto puedes gastar hoy, tus gastos fijos, suscripciones y metas de ahorro.",
@@ -312,7 +312,7 @@ export default function PlanningView() {
                     <span className="text-zinc-700">
                       {s.description}
                       {s.source === "detected" && (
-                        <span className="ml-1.5 text-[10px] text-amber-800 bg-amber-50 border border-amber-200/60 rounded px-1.5 py-0.5">
+                        <span className="ml-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200/60 rounded px-1.5 py-0.5">
                           {tr("detectada", "detected")}
                         </span>
                       )}
@@ -445,7 +445,7 @@ export default function PlanningView() {
 
       <AnimatePresence>
         {showRecForm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
             <motion.div
               role="dialog"
               aria-modal="true"
@@ -453,7 +453,7 @@ export default function PlanningView() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-2xl bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+              className="sheet-panel w-full max-w-2xl bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <h3 id="rec-modal-title" className="font-bold text-zinc-950 text-base">
@@ -529,7 +529,7 @@ export default function PlanningView() {
 
       <AnimatePresence>
         {showGoalForm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
             <motion.div
               role="dialog"
               aria-modal="true"
@@ -537,7 +537,7 @@ export default function PlanningView() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-lg bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+              className="sheet-panel w-full max-w-lg bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <h3 id="goal-modal-title" className="font-bold text-zinc-950 text-base flex items-center gap-2">

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
+import { confirmAction } from "@/lib/feedback";
+import SegmentedControl from "@/components/ui/SegmentedControl";
 import SyncBadge from "@/components/dashboard/SyncBadge";
 import { isOfflineId } from "@/lib/offlineQueue";
 import { motion, AnimatePresence } from "motion/react";
@@ -12,7 +14,6 @@ import {
   Receipt,
   Tag,
   Trash2,
-  Edit3,
   Home,
   ShoppingCart,
   Utensils,
@@ -41,7 +42,6 @@ import {
   ChevronRight,
   RotateCcw,
   Calendar,
-  Layers,
   Wallet,
   Paperclip,
   Eye,
@@ -559,6 +559,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
           date: expenseDate || editingExpense.date,
         };
         await updateExpenseApi(editingExpense.id, updatedItem);
+        confirmAction("Cambios guardados");
         setExpenses((prev) =>
           prev.map((item) => (item.id === editingExpense.id ? { ...item, ...updatedItem } : item))
         );
@@ -572,6 +573,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
           type: "expense",
           date: initialDraft?.date || expenseDate || todayISO(),
         });
+        confirmAction("Gasto registrado");
         setExpenses((prev) => [created, ...prev]);
       }
     } catch (err) {
@@ -597,6 +599,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
     setFormError(null);
     try {
       await deleteTransactionApi(id);
+      confirmAction("Gasto eliminado", "delete");
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "No se pudo eliminar el gasto.");
       return;
@@ -630,7 +633,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
             </span>
             {scope === "all" && (
               <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60">
-                Historial Completo
+                Historial completo
               </span>
             )}
           </div>
@@ -641,32 +644,16 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Scope Selector: Ciclo vs Historial */}
-          <div className="flex items-center bg-zinc-100/90 rounded-2xl p-1 border border-zinc-200/60 shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setScope("cycle")}
-              className={`flex items-center gap-1.5 py-1.5 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                scope === "cycle"
-                  ? "bg-white text-zinc-950 shadow-2xs font-bold"
-                  : "text-zinc-600 hover:text-zinc-950"
-              }`}
-            >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Por Ciclo</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setScope("all")}
-              className={`flex items-center gap-1.5 py-1.5 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                scope === "all"
-                  ? "bg-white text-zinc-950 shadow-2xs font-bold"
-                  : "text-zinc-600 hover:text-zinc-950"
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Historial Completo</span>
-            </button>
-          </div>
+          <SegmentedControl
+            label="Período"
+            className="w-full sm:w-64"
+            value={scope}
+            onChange={setScope}
+            segments={[
+              { value: "cycle", label: "Por ciclo" },
+              { value: "all", label: "Historial completo" },
+            ]}
+          />
 
           {/* Navegador de Meses (visible cuando scope === "cycle") */}
           {scope === "cycle" && (
@@ -704,7 +691,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
               title="Volver al ciclo actual"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Ciclo Actual</span>
+              <span className="hidden sm:inline">Ciclo actual</span>
             </button>
           )}
 
@@ -727,7 +714,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
             <span className="text-xs font-semibold text-zinc-500">
               {scope === "cycle" ? t.expenses.totalSpentMonth : "Gastado en Ciclo"}
             </span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
               Ciclo
             </span>
           </div>
@@ -742,8 +729,8 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
         {/* Tarjeta 2: Gasto Promedio Diario */}
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500">Promedio Diario</span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
+            <span className="text-xs font-semibold text-zinc-500">Promedio diario</span>
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
               Ritmo
             </span>
           </div>
@@ -759,7 +746,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-zinc-500">Mayor Consumo</span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
               Categoría
             </span>
           </div>
@@ -794,8 +781,8 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
         {/* Tarjeta 4: Historial Total Acumulado */}
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500">Historial Total</span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
+            <span className="text-xs font-semibold text-zinc-500">Historial total</span>
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
               Historial
             </span>
           </div>
@@ -804,7 +791,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
           </div>
           <div className="text-[11px] text-zinc-400 flex items-center justify-between">
             <span>Todos los períodos</span>
-            <span className="text-[10px] font-medium text-zinc-500 bg-zinc-50 px-1.5 py-0.5 rounded border border-zinc-200/40">
+            <span className="text-[11px] font-medium text-zinc-500 bg-zinc-50 px-1.5 py-0.5 rounded border border-zinc-200/40">
               Reinicio: Día {budgetResetDay}
             </span>
           </div>
@@ -877,7 +864,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
         </div>
 
         {/* Expenses List */}
-        <div className="divide-y divide-zinc-100 pt-2">
+        <div className="ios-list pt-2">
           {filteredExpenses.map((exp) => {
             const CategoryIcon = getCategoryIcon(exp.category);
             return (
@@ -892,7 +879,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-zinc-950 group-hover:text-zinc-700 truncate">
+                      <span className="text-sm font-semibold text-zinc-950 truncate">
                         {exp.description}
                       </span>
                       <SyncBadge item={exp} />
@@ -902,9 +889,8 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
                           aria-label={language === "en" ? "Has receipt" : "Tiene recibo"}
                         />
                       )}
-                      <Edit3 className="hidden sm:inline w-3 h-3 text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
                     </div>
-                    <div className="text-[11px] text-zinc-400 flex items-center gap-1.5">
+                    <div className="text-[13px] text-zinc-400 flex items-center gap-1.5">
                       <span className="hidden sm:inline font-medium text-zinc-600">{exp.category}</span>
                       <span className="hidden sm:inline">•</span>
                       <span className="hidden sm:inline">{exp.account}</span>
@@ -915,13 +901,14 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
                 </div>
 
                 <div className="text-right shrink-0 pl-2">
-                  <div className="text-xs font-bold text-zinc-950">
+                  <div className="text-sm font-semibold text-zinc-950">
                     -{formatMoney(exp.amount, accounts.find((a) => a.name === exp.account)?.currency || mainCurrency)}
                   </div>
-                  <span className="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 font-medium">
+                  <span className="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 font-medium">
                     {exp.category}
                   </span>
                 </div>
+                <ChevronRight className="w-4 h-4 text-zinc-300 shrink-0 ml-1" aria-hidden="true" />
               </div>
             );
           })}
@@ -953,7 +940,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
       {/* Add / Edit Expense Modal */}
       <AnimatePresence>
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
             <motion.div
               role="dialog"
               aria-modal="true"
@@ -961,7 +948,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto"
+              className="sheet-panel w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -970,7 +957,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
                   </div>
                   <div>
                     <h3 id="expense-modal-title" className="text-lg font-bold text-zinc-950">
-                      {editingExpense ? "Editar Gasto" : t.expenses.modalTitle}
+                      {editingExpense ? "Editar gasto" : t.expenses.modalTitle}
                     </h3>
                     <p className="text-[11px] text-zinc-500 font-medium">{cat}</p>
                   </div>
@@ -1055,7 +1042,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
-                      Fecha del Gasto
+                      Fecha del gasto
                     </label>
                     <input
                       type="date"
@@ -1102,7 +1089,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
                         Impacto en Saldo ({selectedModalAccount.name})
                       </span>
                       {accountImpactPreview.overdraftLimit > 0 && (
-                        <span className="text-[10px] text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded-full border border-zinc-200/60 font-medium">
+                        <span className="text-[11px] text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded-full border border-zinc-200/60 font-medium">
                           Sobregiro disp: {formatMoney(accountImpactPreview.overdraftLimit, selectedModalAccount.currency)}
                         </span>
                       )}
@@ -1164,7 +1151,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
                         <span>{language === "en" ? "Receipt / Invoice" : "Recibo / Factura"}</span>
                       </span>
                       {editingExpense.receiptPath && (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">
                           {language === "en" ? "Attached" : "Adjunto"}
                         </span>
                       )}

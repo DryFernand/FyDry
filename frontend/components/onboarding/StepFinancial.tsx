@@ -53,7 +53,7 @@ const getIncomeRanges = (currency?: string, country?: string) => {
 };
 
 const incomeSourcesList = [
-  { id: "salary", label: "Sueldo o Nómina fija" },
+  { id: "salary", label: "Sueldo o nómina fija" },
   { id: "freelance_clients", label: "Clientes / Trabajos independientes" },
   { id: "business_sales", label: "Ventas de mi negocio o comercio" },
   { id: "investments", label: "Inversiones / Dividendos / Rentas" },

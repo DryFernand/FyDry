@@ -237,7 +237,7 @@ export default function GlobalSearchModal({ isOpen, onClose, onSelectTab }: Glob
                           <span className="text-xs font-semibold text-zinc-900 truncate">
                             {item.title}
                           </span>
-                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-zinc-100 text-zinc-600 shrink-0">
+                          <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-zinc-100 text-zinc-600 shrink-0">
                             {kindLabel(item.kind)}
                           </span>
                         </div>
@@ -256,7 +256,7 @@ export default function GlobalSearchModal({ isOpen, onClose, onSelectTab }: Glob
                           {item.kind === "income" ? "+" : item.kind === "expense" ? "-" : ""}
                           {formatMoney(item.amount, "DOP")}
                         </div>
-                        <div className="text-[10px] text-zinc-400">{item.date}</div>
+                        <div className="text-[11px] text-zinc-400">{item.date}</div>
                       </div>
                     </button>
                   );

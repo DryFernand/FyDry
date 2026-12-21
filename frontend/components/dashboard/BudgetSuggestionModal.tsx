@@ -300,7 +300,7 @@ export default function BudgetSuggestionModal({
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+        <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
           <motion.div
             role="dialog"
             aria-modal="true"
@@ -308,7 +308,7 @@ export default function BudgetSuggestionModal({
             initial={{ opacity: 0, scale: 0.96, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            className="w-full max-w-2xl max-h-[90vh] flex flex-col bg-white rounded-3xl border border-zinc-200 shadow-2xl overflow-hidden"
+            className="sheet-panel w-full max-w-2xl max-h-[90vh] flex flex-col bg-white rounded-3xl border border-zinc-200 shadow-2xl overflow-hidden"
           >
             {/* Header */}
             <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-zinc-100">
@@ -395,7 +395,7 @@ export default function BudgetSuggestionModal({
                           {formatMoney(total, currency)}
                         </p>
                         {isEmpty && parsedIncome > 0 && (
-                          <p className="mt-0.5 text-[10px] text-amber-700">
+                          <p className="mt-0.5 text-[11px] text-amber-700">
                             {isEs ? "Sin categorías" : "No categories"}
                           </p>
                         )}
@@ -478,12 +478,12 @@ export default function BudgetSuggestionModal({
                             {row.category}
                           </span>
                           <span
-                            className={`hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${meta.badgeClass}`}
+                            className={`hidden sm:inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${meta.badgeClass}`}
                           >
                             {isEs ? meta.es : meta.en}
                           </span>
                           {row.isExisting && (
-                            <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                            <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
                               {isEs ? "Existente" : "Existing"}
                             </span>
                           )}

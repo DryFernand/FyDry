@@ -290,7 +290,7 @@ export default function ForgotPasswordForm({
           >
             <div>
               <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
-                Correo Electrónico
+                Correo electrónico
               </label>
               <div className="relative">
                 <input
@@ -365,7 +365,7 @@ export default function ForgotPasswordForm({
                   <Loader2 className="w-4 h-4 animate-spin text-white" />
                 ) : (
                   <>
-                    <span>Confirmar Código</span>
+                    <span>Confirmar código</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </>
                 )}
@@ -406,7 +406,7 @@ export default function ForgotPasswordForm({
             {/* New Password */}
             <div>
               <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
-                Nueva Contraseña
+                Nueva contraseña
               </label>
               <div className="relative">
                 <input
@@ -456,7 +456,7 @@ export default function ForgotPasswordForm({
                       }`}
                     />
                   </div>
-                  <div className="text-[10px] text-zinc-500 flex justify-between">
+                  <div className="text-[11px] text-zinc-500 flex justify-between">
                     <span>
                       Seguridad:{" "}
                       {strength <= 1
@@ -474,7 +474,7 @@ export default function ForgotPasswordForm({
             {/* Confirm Password */}
             <div>
               <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
-                Confirmar Nueva Contraseña
+                Confirmar nueva contraseña
               </label>
               <div className="relative">
                 <input
@@ -500,7 +500,7 @@ export default function ForgotPasswordForm({
                 <Loader2 className="w-4 h-4 animate-spin text-white" />
               ) : (
                 <>
-                  <span>Actualizar Contraseña</span>
+                  <span>Actualizar contraseña</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </>
               )}
@@ -531,7 +531,7 @@ export default function ForgotPasswordForm({
                 onClick={() => onSwitchView("login")}
                 className="w-full py-2.5 px-4 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition-colors cursor-pointer"
               >
-                Iniciar Sesión
+                Iniciar sesión
               </button>
             </div>
           </motion.div>

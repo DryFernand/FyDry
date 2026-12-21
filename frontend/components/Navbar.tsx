@@ -79,7 +79,7 @@ export default function Navbar() {
             href="/login"
             className="inline-flex whitespace-nowrap text-sm font-medium text-zinc-700 hover:text-zinc-950 px-2 sm:px-3 py-1.5 transition-colors"
           >
-            Iniciar Sesión
+            Iniciar sesión
           </Link>
           <motion.a
             whileHover={{ scale: 1.02 }}
@@ -87,7 +87,7 @@ export default function Navbar() {
             href="/#empezar"
             className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium bg-zinc-900 hover:bg-emerald-800 text-white px-3 sm:px-4 py-2 rounded-lg shadow-sm transition-all duration-200"
           >
-            <span>Probar Gratis</span>
+            <span>Probar gratis</span>
             <ArrowRight className="hidden sm:block w-4 h-4" />
           </motion.a>
         </div>

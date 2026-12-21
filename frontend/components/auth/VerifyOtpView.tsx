@@ -200,7 +200,7 @@ export default function VerifyOtpView({
             <Loader2 className="w-4 h-4 animate-spin text-white" />
           ) : (
             <>
-              <span>Confirmar y Acceder</span>
+              <span>Confirmar y acceder</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </>
           )}

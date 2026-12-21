@@ -78,7 +78,7 @@ export default function StepMoney({ formData, updateData, onNext, onPrev }: Step
                 <div>
                   <span className={label}>Nombre</span>
                   <input value={a.name} maxLength={255} onChange={(e) => setAccount(i, { name: e.target.value })}
-                    placeholder="Ej. BHD Nómina" className={input} />
+                    placeholder="Ej. BHD nómina" className={input} />
                 </div>
                 <div>
                   <span className={label}>Tipo</span>

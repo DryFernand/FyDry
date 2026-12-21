@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Switch from "@/components/ui/Switch";
 import { Check } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { APPEARANCE_EVENT, getAppearance, resolvesDark, setAppearance, type Appearance } from "@/lib/appearance";
@@ -16,7 +17,7 @@ function PhonePreview({ dark }: { dark: boolean }) {
     >
       <div className="absolute -top-3 -left-3 w-10 h-10 rounded-full bg-[#9a3850] blur-md opacity-80" />
       <div className="absolute bottom-0 inset-x-0 h-10 bg-gradient-to-t from-[#6e2234] to-transparent opacity-80" />
-      <div className={`relative mt-3 text-center text-[10px] font-semibold ${dark ? "text-[#ffffff]" : "text-[#1c1c1e]"}`}>
+      <div className={`relative mt-3 text-center text-[11px] font-semibold ${dark ? "text-[#ffffff]" : "text-[#1c1c1e]"}`}>
         9:41
       </div>
       {[0, 1].map((i) => (
@@ -95,23 +96,12 @@ export default function AppearancePicker() {
               {isEn ? "Follows your phone or computer" : "Sigue el modo de tu teléfono o computadora"}
             </div>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isAuto}
-            aria-label={isEn ? "Automatic" : "Automático"}
+          <Switch
+            checked={isAuto}
+            label={isEn ? "Automatic" : "Automático"}
             // Al apagar Automático se queda fijo el modo que se está viendo, como en el iPhone
-            onClick={() => setAppearance(isAuto ? (showingDark ? "dark" : "light") : "auto")}
-            className={`relative shrink-0 w-[51px] h-[31px] rounded-full transition-colors duration-200 cursor-pointer ${
-              isAuto ? "bg-[#34c759]" : "bg-zinc-300"
-            }`}
-          >
-            <span
-              className={`absolute top-[2px] left-[2px] w-[27px] h-[27px] rounded-full bg-[#ffffff] shadow-md transition-transform duration-200 ${
-                isAuto ? "translate-x-5" : "translate-x-0"
-              }`}
-            />
-          </button>
+            onChange={() => setAppearance(isAuto ? (showingDark ? "dark" : "light") : "auto")}
+          />
         </div>
       </div>
     </div>

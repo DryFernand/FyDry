@@ -27,7 +27,7 @@ export default function InteractiveCalculator() {
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-zinc-200 text-zinc-800 text-xs font-semibold mb-3 shadow-xs"
           >
             <Calculator className="w-3.5 h-3.5" />
-            <span>Simulador Financiero en Tiempo Real</span>
+            <span>Simulador financiero en tiempo real</span>
           </motion.div>
           <motion.h2
             initial={{ opacity: 0, y: 15 }}
@@ -63,7 +63,7 @@ export default function InteractiveCalculator() {
             <div>
               <div className="flex justify-between items-center mb-2">
                 <label className="text-sm font-semibold text-zinc-800">
-                  Tus Ingresos Mensuales
+                  Tus ingresos mensuales
                 </label>
                 <span className="text-base font-bold text-zinc-900 bg-zinc-100 px-3 py-1 rounded-md">
                   RD$ {ingreso.toLocaleString("en-US")}
@@ -93,7 +93,7 @@ export default function InteractiveCalculator() {
             <div>
               <div className="flex justify-between items-center mb-2">
                 <label className="text-sm font-semibold text-zinc-800">
-                  Tus Gastos Mensuales Estimados
+                  Tus gastos mensuales estimados
                 </label>
                 <span className="text-base font-bold text-zinc-900 bg-zinc-100 px-3 py-1 rounded-md">
                   RD$ {gastos.toLocaleString("en-US")}

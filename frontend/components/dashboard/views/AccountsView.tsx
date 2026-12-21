@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { confirmAction } from "@/lib/feedback";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Plus,
@@ -158,6 +159,7 @@ export default function AccountsView() {
     try {
       if (editingAccount) {
         await updateAccountApi(editingAccount.id, itemPayload);
+        confirmAction("Cambios guardados");
         setAccounts((prev) =>
           prev.map((a) => (a.id === editingAccount.id ? { ...a, ...itemPayload } : a))
         );
@@ -175,6 +177,7 @@ export default function AccountsView() {
           creditLimit: type === "credit_card" ? parsedCreditLimit : undefined,
           minBalance: parsedMinBalance,
         });
+        confirmAction("Cuenta creada");
         setAccounts((prev) => [created, ...prev]);
       }
     } catch (err) {
@@ -195,6 +198,7 @@ export default function AccountsView() {
     setFormError(null);
     try {
       await deleteAccountApi(id);
+      confirmAction("Cuenta eliminada", "delete");
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "No se pudo eliminar la cuenta.");
       return;
@@ -237,7 +241,7 @@ export default function AccountsView() {
         {/* Bank Total */}
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500">Cuentas Bancarias</span>
+            <span className="text-xs font-semibold text-zinc-500">Cuentas bancarias</span>
             <Building2 className="w-4 h-4 text-zinc-500" />
           </div>
           <div className="text-2xl font-bold tracking-tight text-zinc-950">
@@ -251,7 +255,7 @@ export default function AccountsView() {
         {/* Credit Card Total */}
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500">Tarjetas de Crédito</span>
+            <span className="text-xs font-semibold text-zinc-500">Tarjetas de crédito</span>
             <CreditCard className="w-4 h-4 text-zinc-500" />
           </div>
           <div className="text-2xl font-bold tracking-tight text-zinc-950">
@@ -265,7 +269,7 @@ export default function AccountsView() {
         {/* Savings Total */}
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500">Cuentas de Ahorros</span>
+            <span className="text-xs font-semibold text-zinc-500">Cuentas de ahorros</span>
             <PiggyBank className="w-4 h-4 text-zinc-500" />
           </div>
           <div className="text-2xl font-bold tracking-tight text-zinc-950">
@@ -279,7 +283,7 @@ export default function AccountsView() {
         {/* Débito, Efectivo & Billeteras */}
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500">Débito & Liquidez</span>
+            <span className="text-xs font-semibold text-zinc-500">Débito & liquidez</span>
             <Wallet className="w-4 h-4 text-zinc-500" />
           </div>
           <div className="text-2xl font-bold tracking-tight text-zinc-950">
@@ -333,7 +337,7 @@ export default function AccountsView() {
       {/* Modal Añadir / Editar Cuenta */}
       <AnimatePresence>
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
             <motion.div
               role="dialog"
               aria-modal="true"
@@ -341,7 +345,7 @@ export default function AccountsView() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-lg bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+              className="sheet-panel w-full max-w-lg bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -349,7 +353,7 @@ export default function AccountsView() {
                     <Building2 className="w-4 h-4" />
                   </div>
                   <h3 id="account-modal-title" className="font-bold text-zinc-950 text-base">
-                    {editingAccount ? "Editar Cuenta" : t.accounts.modalTitle}
+                    {editingAccount ? "Editar cuenta" : t.accounts.modalTitle}
                   </h3>
                 </div>
                 <button
@@ -398,11 +402,11 @@ export default function AccountsView() {
                 <div>
                   <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
                     {type === "credit_card"
-                      ? "Nombre de la Tarjeta de Crédito"
+                      ? "Nombre de la tarjeta de crédito"
                       : type === "debit_card"
-                      ? "Nombre de la Tarjeta de Débito"
+                      ? "Nombre de la tarjeta de débito"
                       : type === "savings"
-                      ? "Nombre del Fondo de Ahorro"
+                      ? "Nombre del fondo de ahorro"
                       : t.accounts.accountName}
                   </label>
                   <input
@@ -414,10 +418,10 @@ export default function AccountsView() {
                       type === "credit_card"
                         ? "Ej. Visa Oro Banreservas, Mastercard Popular..."
                         : type === "debit_card"
-                        ? "Ej. Débito Nómina BHD..."
+                        ? "Ej. Débito nómina BHD..."
                         : type === "savings"
-                        ? "Ej. Fondo de Emergencia, Vacaciones..."
-                        : "Ej. Cuenta Corriente Banco, Efectivo RD..."
+                        ? "Ej. Fondo de emergencia, vacaciones..."
+                        : "Ej. Cuenta corriente banco, efectivo RD..."
                     }
                     className="w-full px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-xs placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors shadow-2xs"
                   />
@@ -428,7 +432,7 @@ export default function AccountsView() {
                   <div>
                     <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
                       {type === "credit_card"
-                        ? "Saldo Actual Disponible"
+                        ? "Saldo actual disponible"
                         : t.accounts.initialBalance}
                     </label>
                     <MoneyInput allowNegative
@@ -441,7 +445,7 @@ export default function AccountsView() {
 
                   <div>
                     <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
-                      Moneda de la Cuenta
+                      Moneda de la cuenta
                     </label>
                     <select
                       value={currency}
@@ -466,7 +470,7 @@ export default function AccountsView() {
                       <ArrowDownCircle className="w-3.5 h-3.5 text-zinc-500" />
                       <span>Saldo Mínimo Aceptado ({currencySymbol(currency)})</span>
                     </span>
-                    <span className="text-[10px] text-zinc-400 font-normal">Para alertas automáticas</span>
+                    <span className="text-[11px] text-zinc-400 font-normal">Para alertas automáticas</span>
                   </label>
                   <MoneyInput
                     value={minBalance}
@@ -474,7 +478,7 @@ export default function AccountsView() {
                     placeholder="Ej. 100.00 (Opcional)"
                     className="w-full px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-xs placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors shadow-2xs"
                   />
-                  <span className="text-[10px] text-zinc-400 mt-1 block">
+                  <span className="text-[11px] text-zinc-400 mt-1 block">
                     Te notificaremos a tu PC y teléfono cuando el saldo descienda a este monto o menos.
                   </span>
                 </div>
@@ -538,7 +542,7 @@ export default function AccountsView() {
                         placeholder="Ej. 3000.00"
                         className="w-full px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-xs placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors shadow-2xs"
                       />
-                      <span className="text-[10px] text-zinc-400 mt-0.5 block">
+                      <span className="text-[11px] text-zinc-400 mt-0.5 block">
                         Cupo total asignado a la tarjeta por el banco
                       </span>
                     </div>
@@ -546,7 +550,7 @@ export default function AccountsView() {
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
-                          Día de Corte del Mes
+                          Día de corte del mes
                         </label>
                         <input
                           type="number"
@@ -557,12 +561,12 @@ export default function AccountsView() {
                           placeholder="Ej. 15"
                           className="w-full px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-xs placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors shadow-2xs"
                         />
-                        <span className="text-[10px] text-zinc-400 mt-0.5 block">Día 1 al 31</span>
+                        <span className="text-[11px] text-zinc-400 mt-0.5 block">Día 1 al 31</span>
                       </div>
 
                       <div>
                         <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
-                          Días para Pago
+                          Días para pago
                         </label>
                         <input
                           type="number"
@@ -573,7 +577,7 @@ export default function AccountsView() {
                           placeholder="Ej. 20"
                           className="w-full px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-xs placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors shadow-2xs"
                         />
-                        <span className="text-[10px] text-zinc-400 mt-0.5 block">Días tras el corte</span>
+                        <span className="text-[11px] text-zinc-400 mt-0.5 block">Días tras el corte</span>
                       </div>
                     </div>
 
@@ -587,7 +591,7 @@ export default function AccountsView() {
                         placeholder="Ej. 500.00 (Opcional)"
                         className="w-full px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-xs placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors shadow-2xs"
                       />
-                      <span className="text-[10px] text-zinc-400 mt-0.5 block">
+                      <span className="text-[11px] text-zinc-400 mt-0.5 block">
                         Margen adicional permitido antes de rechazar transacciones
                       </span>
                     </div>

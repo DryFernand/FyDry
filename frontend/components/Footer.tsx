@@ -37,7 +37,7 @@ export default function Footer() {
             </div>
             <ul className="space-y-2">
               <li><Link href="/#caracteristicas" className="hover:text-zinc-900 transition-colors">Características</Link></li>
-              <li><Link href="/#simulador" className="hover:text-zinc-900 transition-colors">Simulador de Ahorro</Link></li>
+              <li><Link href="/#simulador" className="hover:text-zinc-900 transition-colors">Simulador de ahorro</Link></li>
               <li><Link href="/#precios" className="hover:text-zinc-900 transition-colors">Precios</Link></li>
               <li><Link href="/#comparativa" className="hover:text-zinc-900 transition-colors">Comparativa</Link></li>
               <li><Link href="/demo" className="hover:text-zinc-900 transition-colors">Ver demo</Link></li>
@@ -55,7 +55,7 @@ export default function Footer() {
               <li><Link href="/calculadoras/impuesto-dgii-015" className="hover:text-zinc-900 transition-colors">Impuesto DGII 0.15%</Link></li>
               <li><Link href="/calculadoras/pago-minimo-tarjeta" className="hover:text-zinc-900 transition-colors">Pago mínimo tarjeta</Link></li>
               <li><Link href="/calculadoras/cuota-prestamo" className="hover:text-zinc-900 transition-colors">Cuota de préstamo</Link></li>
-              <li><a href="#" className="hover:text-zinc-900 transition-colors">Guía de Finanzas Zen</a></li>
+              <li><a href="#" className="hover:text-zinc-900 transition-colors">Guía de finanzas Zen</a></li>
               <li><a href="#" className="hover:text-zinc-900 transition-colors">Blog</a></li>
               <li><a href="#" className="hover:text-zinc-900 transition-colors">API Docs</a></li>
             </ul>
@@ -68,7 +68,7 @@ export default function Footer() {
             </div>
             <ul className="space-y-2">
               <li><a href="#" className="hover:text-zinc-900 transition-colors">Privacidad</a></li>
-              <li><a href="#" className="hover:text-zinc-900 transition-colors">Términos de Servicio</a></li>
+              <li><a href="#" className="hover:text-zinc-900 transition-colors">Términos de servicio</a></li>
               <li><a href="#" className="hover:text-zinc-900 transition-colors">Seguridad</a></li>
               <li><a href="#" className="hover:text-zinc-900 transition-colors">Contacto</a></li>
             </ul>

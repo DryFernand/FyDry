@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Switch from "@/components/ui/Switch";
 import { motion } from "motion/react";
 import {
   X,
@@ -543,7 +544,7 @@ export default function SettingsModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+    <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
       <motion.div
         role="dialog"
         aria-modal="true"
@@ -551,7 +552,7 @@ export default function SettingsModal({
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className="w-full max-w-3xl bg-white rounded-3xl border border-zinc-200 shadow-2xl overflow-hidden flex flex-col md:flex-row max-h-[90vh]"
+        className="sheet-panel w-full max-w-3xl bg-white rounded-3xl border border-zinc-200 shadow-2xl overflow-hidden flex flex-col md:flex-row max-h-[90vh]"
       >
         {/* Sidebar Tabs */}
         <div className="w-full md:w-60 bg-zinc-50 border-b md:border-b-0 md:border-r border-zinc-200/80 p-2.5 md:p-4 shrink-0 flex flex-col justify-between">
@@ -751,7 +752,7 @@ export default function SettingsModal({
                           <div>
                             <div className="text-xs font-bold text-zinc-950 flex items-center gap-2">
                               <span>Google Gmail Conectado</span>
-                              <span className="px-2 py-0.2 rounded-full bg-green-50 border border-green-200 text-green-700 text-[10px] font-semibold">
+                              <span className="px-2 py-0.2 rounded-full bg-green-50 border border-green-200 text-green-700 text-[11px] font-semibold">
                                 Activo
                               </span>
                             </div>
@@ -1074,7 +1075,7 @@ export default function SettingsModal({
                     >
                       <div>
                         <div className="text-xs font-bold">{t.settings.languages.spanish}</div>
-                        <div className={`text-[10px] ${language === "es" ? "text-zinc-300" : "text-zinc-400"}`}>
+                        <div className={`text-[11px] ${language === "es" ? "text-zinc-300" : "text-zinc-400"}`}>
                           {t.settings.languages.spanishDesc}
                         </div>
                       </div>
@@ -1092,7 +1093,7 @@ export default function SettingsModal({
                     >
                       <div>
                         <div className="text-xs font-bold">{t.settings.languages.english}</div>
-                        <div className={`text-[10px] ${language === "en" ? "text-zinc-300" : "text-zinc-400"}`}>
+                        <div className={`text-[11px] ${language === "en" ? "text-zinc-300" : "text-zinc-400"}`}>
                           {t.settings.languages.englishDesc}
                         </div>
                       </div>
@@ -1128,7 +1129,7 @@ export default function SettingsModal({
                           <div>
                             <div className="text-xs font-bold leading-tight">{item.code}</div>
                             <div
-                              className={`text-[10px] truncate leading-tight mt-0.5 ${
+                              className={`text-[11px] truncate leading-tight mt-0.5 ${
                                 isSelected ? "text-zinc-300" : "text-zinc-400"
                               }`}
                               title={item.name}
@@ -1302,7 +1303,7 @@ export default function SettingsModal({
                       </p>
                     </div>
                     {pushState === "on" ? (
-                      <span className="shrink-0 px-2 py-0.5 rounded-full bg-green-50 border border-green-200 text-green-700 text-[10px] font-semibold">
+                      <span className="shrink-0 px-2 py-0.5 rounded-full bg-green-50 border border-green-200 text-green-700 text-[11px] font-semibold">
                         {t.settings.notifications.activeStatus}
                       </span>
                     ) : (
@@ -1365,16 +1366,7 @@ export default function SettingsModal({
                         {t.settings.notifications.budgetWarningDesc}
                       </span>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={budgetWarnings}
-                      onChange={(e) => {
-                        const val = e.target.checked;
-                        setBudgetWarnings(val);
-                        handleNotificationSave({ budgetWarnings: val });
-                      }}
-                      className="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
-                    />
+                    <Switch checked={budgetWarnings} onChange={(val) => { setBudgetWarnings(val); handleNotificationSave({ budgetWarnings: val }); }} />
                   </label>
 
                   <label className="flex items-center justify-between p-3 rounded-xl border border-zinc-200 cursor-pointer hover:bg-zinc-50">
@@ -1386,16 +1378,7 @@ export default function SettingsModal({
                         {t.settings.notifications.debtsDueDesc}
                       </span>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={emailAlerts}
-                      onChange={(e) => {
-                        const val = e.target.checked;
-                        setEmailAlerts(val);
-                        handleNotificationSave({ emailAlerts: val });
-                      }}
-                      className="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
-                    />
+                    <Switch checked={emailAlerts} onChange={(val) => { setEmailAlerts(val); handleNotificationSave({ emailAlerts: val }); }} />
                   </label>
 
                   <label className="flex items-center justify-between p-3 rounded-xl border border-zinc-200 cursor-pointer hover:bg-zinc-50">
@@ -1407,16 +1390,7 @@ export default function SettingsModal({
                         {t.settings.notifications.weeklyDigestDesc}
                       </span>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={weeklyDigest}
-                      onChange={(e) => {
-                        const val = e.target.checked;
-                        setWeeklyDigest(val);
-                        handleNotificationSave({ weeklyDigest: val });
-                      }}
-                      className="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
-                    />
+                    <Switch checked={weeklyDigest} onChange={(val) => { setWeeklyDigest(val); handleNotificationSave({ weeklyDigest: val }); }} />
                   </label>
                 </div>
               </div>
@@ -1796,7 +1770,7 @@ function AppLockSettingsSection({ language }: { language: "es" | "en" }) {
               {isEs ? "Bloqueo con PIN / huella" : "PIN / biometric lock"}
             </h4>
             {config && (
-              <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold">
+              <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
                 {isEs ? "Activo" : "Active"}
               </span>
             )}
@@ -1926,22 +1900,12 @@ function AppLockSettingsSection({ language }: { language: "es" | "en" }) {
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={Boolean(config.biometricCredentialId)}
+              <Switch
+                checked={Boolean(config.biometricCredentialId)}
+                onChange={() => void handleToggleBiometric()}
                 disabled={busy}
-                onClick={() => void handleToggleBiometric()}
-                className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors cursor-pointer disabled:opacity-50 ${
-                  config.biometricCredentialId ? "bg-emerald-700" : "bg-zinc-300"
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
-                    config.biometricCredentialId ? "translate-x-5" : "translate-x-0"
-                  }`}
-                />
-              </button>
+                label={isEs ? "Desbloquear con huella / FaceID" : "Unlock with fingerprint / FaceID"}
+              />
             </div>
           )}
 

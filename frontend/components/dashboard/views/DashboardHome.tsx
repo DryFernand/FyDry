@@ -300,7 +300,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
               <div className="text-sm font-bold text-zinc-950 flex items-center gap-2">
                 <span>{language === "en" ? "Financial Pulse & Budget" : "Pulso y Salud Financiera"}</span>
                 <span
-                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                     savingsRate >= 20
                       ? "bg-green-50 text-green-700 border border-green-200/60"
                       : savingsRate > 0
@@ -349,7 +349,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
                 style={{ width: `${Math.min(savingsRate, 100)}%` }}
               />
             </div>
-            <div className="text-[10px] text-zinc-400 flex items-center justify-between">
+            <div className="text-[11px] text-zinc-400 flex items-center justify-between">
               <span>{language === "en" ? "Monthly savings rate" : "Tasa sobre ingresos"}</span>
               <span className="font-medium text-zinc-500">{savingsRate >= 20 ? "✓ Meta alcanzada" : "Objetivo: 20%+"}</span>
             </div>
@@ -385,7 +385,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
                 style={{ width: `${Math.min(expenseRatio, 100)}%` }}
               />
             </div>
-            <div className="text-[10px] text-zinc-400">
+            <div className="text-[11px] text-zinc-400">
               {expenseRatio <= 70
                 ? language === "en"
                   ? "Disciplined spending"
@@ -428,7 +428,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
                     style={{ width: `${Math.min(budgetConsumedPercent, 100)}%` }}
                   />
                 </div>
-                <div className="text-[10px] text-zinc-400 flex items-center justify-between">
+                <div className="text-[11px] text-zinc-400 flex items-center justify-between">
                   <span>
                     {formatMoney(budgetedSpent, mainCurrency)} / {formatMoney(totalBudgetAllocated, mainCurrency)}
                   </span>
@@ -520,7 +520,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
           <div className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950">
             {formatMoney(netSavings, mainCurrency)}
           </div>
-          <div className="text-[10px] text-zinc-400">
+          <div className="text-[11px] text-zinc-400">
             {language === "en" ? "Sent to savings accounts this cycle" : "Enviado a tus cuentas de ahorro este ciclo"}
             {savings.withdrawn > 0 && ` · ${language === "en" ? "withdrawn" : "retirado"} ${formatMoney(savings.withdrawn, mainCurrency)}`}
           </div>
@@ -605,7 +605,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
                     <div className="text-xs font-bold text-zinc-900 group-hover:text-zinc-950 truncate">
                       {item.description}
                     </div>
-                    <div className="text-[10px] text-zinc-400 flex items-center gap-1.5 mt-0.5">
+                    <div className="text-[11px] text-zinc-400 flex items-center gap-1.5 mt-0.5">
                       <span className="px-2 py-0.5 rounded-md bg-zinc-100/90 text-zinc-600 font-medium">
                         {item.category}
                       </span>
@@ -623,7 +623,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
                   >
                     {item.type === "income" ? "+" : "-"}{formatMoney(item.amount, accounts.find((a) => a.name === item.account)?.currency || mainCurrency)}
                   </div>
-                  <div className="text-[10px] font-medium text-zinc-400 mt-0.5">
+                  <div className="text-[11px] font-medium text-zinc-400 mt-0.5">
                     {formatMovementDate(item.date, item.createdAt, (language as "es" | "en") || "es")}
                   </div>
                 </div>
@@ -685,7 +685,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
                     </div>
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-zinc-900 truncate">{acc.name}</div>
-                      <div className="text-[10px] text-zinc-400 truncate">
+                      <div className="text-[11px] text-zinc-400 truncate">
                         {acc.accountNumber
                           ? `••• ${acc.accountNumber.slice(-4)}`
                           : acc.cardNumber
@@ -698,7 +698,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
                     <div className="text-xs font-bold text-zinc-950">
                       {formatMoney(acc.balance, acc.currency)}
                     </div>
-                    <div className="text-[9px] text-zinc-400 uppercase tracking-wider font-semibold">
+                    <div className="text-[11px] text-zinc-400 uppercase tracking-wider font-semibold">
                       {acc.currency || "USD"}
                     </div>
                   </div>

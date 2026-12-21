@@ -17,7 +17,7 @@ const referralOptions = [
   { id: "instagram", label: "Instagram" },
   { id: "youtube", label: "YouTube" },
   { id: "friend", label: "Recomendación de un amigo o familiar" },
-  { id: "google", label: "Búsqueda en Google / Navegador" },
+  { id: "google", label: "Búsqueda en Google / navegador" },
   { id: "x_twitter", label: "X (Twitter) o Threads" },
   { id: "linkedin", label: "LinkedIn" },
   { id: "other", label: "Otro canal" },

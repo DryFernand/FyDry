@@ -64,7 +64,7 @@ export default function RegisterForm({
     }
 
     if (!agreeTerms) {
-      setErrorMsg("Debes aceptar los Términos de Servicio y Privacidad.");
+      setErrorMsg("Debes aceptar los términos de servicio y privacidad.");
       return;
     }
 
@@ -190,7 +190,7 @@ export default function RegisterForm({
         {/* Email */}
         <div>
           <label className="block text-xs font-semibold text-zinc-800 mb-1">
-            Correo Electrónico
+            Correo electrónico
           </label>
           <div className="relative">
             <input
@@ -254,7 +254,7 @@ export default function RegisterForm({
                   }`}
                 />
               </div>
-              <div className="text-[10px] text-zinc-500 flex justify-between">
+              <div className="text-[11px] text-zinc-500 flex justify-between">
                 <span>Seguridad: {strength <= 1 ? "Débil" : strength <= 2 ? "Aceptable" : "Fuerte"}</span>
                 <span>8+ caracteres</span>
               </div>
@@ -265,7 +265,7 @@ export default function RegisterForm({
         {/* Confirm Password */}
         <div>
           <label className="block text-xs font-semibold text-zinc-800 mb-1">
-            Confirmar Contraseña
+            Confirmar contraseña
           </label>
           <div className="relative">
             <input
@@ -290,7 +290,7 @@ export default function RegisterForm({
               className="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 mt-0.5"
             />
             <span className="text-[11px] leading-tight">
-              Acepto los <a href="#" className="underline text-zinc-900">Términos de Servicio</a> y la <a href="#" className="underline text-zinc-900">Política de Privacidad</a> de FyDry.
+              Acepto los <a href="#" className="underline text-zinc-900">Términos de servicio</a> y la <a href="#" className="underline text-zinc-900">Política de privacidad</a> de FyDry.
             </span>
           </label>
         </div>

@@ -290,7 +290,7 @@ export default function NotificationBell({
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-emerald-700 text-[9px] font-bold text-white shadow-xs ring-2 ring-white">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-emerald-700 text-[11px] font-bold text-white shadow-xs ring-2 ring-white">
             {unreadCount}
           </span>
         )}
@@ -313,7 +313,7 @@ export default function NotificationBell({
                   <Bell className="w-3.5 h-3.5" />
                 </div>
                 <h3 className="text-xs font-bold text-zinc-950">
-                  Alertas y Notificaciones
+                  Alertas y notificaciones
                 </h3>
               </div>
 
@@ -321,9 +321,9 @@ export default function NotificationBell({
                 <button
                   type="button"
                   onClick={handleEnableSystemNotifications}
-                  className="text-[10px] font-semibold text-zinc-600 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200/70 border border-zinc-200/60 px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                  className="text-[11px] font-semibold text-zinc-600 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200/70 border border-zinc-200/60 px-2 py-1 rounded-lg transition-colors cursor-pointer"
                 >
-                  Activar en PC y Celular
+                  Activar en PC y celular
                 </button>
               )}
             </div>

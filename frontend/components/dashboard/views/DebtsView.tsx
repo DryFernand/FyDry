@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { confirmAction } from "@/lib/feedback";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Plus,
@@ -218,6 +219,7 @@ export default function DebtsView() {
           interestRate: parsedRate,
         };
         await updateDebtApi(editingDebt.id, updatedItem);
+        confirmAction("Cambios guardados");
         setDebts((prev) =>
           prev.map((item) => (item.id === editingDebt.id ? { ...item, ...updatedItem } : item))
         );
@@ -231,6 +233,7 @@ export default function DebtsView() {
           interestRate: parsedRate,
           dueDate: "Fin de mes",
         });
+        confirmAction("Deuda registrada");
         setDebts((prev) => [...prev, created]);
       }
     } catch (err) {
@@ -250,6 +253,7 @@ export default function DebtsView() {
     setFormError(null);
     try {
       await deleteDebtApi(id);
+      confirmAction("Deuda eliminada", "delete");
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "No se pudo eliminar la deuda.");
       return;
@@ -300,6 +304,7 @@ export default function DebtsView() {
         description: payDesc || `Abono a ${payingDebt.creditor}`,
         date: todayISO(),
       });
+      confirmAction("Pago registrado");
 
       if (updatedDebt) {
         setDebts((prev) =>
@@ -322,7 +327,7 @@ export default function DebtsView() {
       setIsPayModalOpen(false);
       setPayingDebt(null);
     } catch (err: any) {
-      setPayError(err.message || "Error al procesar el pago de la deuda.");
+      setPayError(err.message || "No se pudo registrar el pago. Revisa tu conexión e inténtalo de nuevo.");
     } finally {
       setIsPaying(false);
     }
@@ -490,20 +495,20 @@ export default function DebtsView() {
                       </h3>
                       <Edit3 className="w-3 h-3 text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity" />
                       {isLiquidated && (
-                        <span className="px-2 py-0.5 rounded-md bg-green-50 text-green-700 text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-md bg-green-50 text-green-700 text-[11px] font-bold">
                           Liquidada
                         </span>
                       )}
                       {isAvalanche && (
-                        <span className="text-[10px] text-amber-800 bg-amber-50 border border-amber-200/60 rounded px-1.5 py-0.5 inline-flex items-center gap-1 font-medium">
+                        <span className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/60 rounded px-1.5 py-0.5 inline-flex items-center gap-1 font-medium">
                           <Zap className="w-3 h-3 text-amber-600" />
-                          <span>Prioridad Avalancha (Mayor Interés)</span>
+                          <span>Prioridad avalancha (mayor interés)</span>
                         </span>
                       )}
                       {isSnowball && (
-                        <span className="text-[10px] text-blue-800 bg-blue-50 border border-blue-200/60 rounded px-1.5 py-0.5 inline-flex items-center gap-1 font-medium">
+                        <span className="text-[11px] text-blue-800 bg-blue-50 border border-blue-200/60 rounded px-1.5 py-0.5 inline-flex items-center gap-1 font-medium">
                           <Sparkles className="w-3 h-3 text-blue-600" />
-                          <span>Prioridad Bola de Nieve (Menor Saldo)</span>
+                          <span>Prioridad bola de nieve (menor saldo)</span>
                         </span>
                       )}
                     </div>
@@ -515,7 +520,7 @@ export default function DebtsView() {
                       <span>{d.dueDate}</span>
                     </div>
                     {!isLiquidated && (
-                      <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 text-[10px] font-medium border border-zinc-200/60 mt-1.5">
+                      <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 text-[11px] font-medium border border-zinc-200/60 mt-1.5">
                         <Clock className="w-3 h-3 text-zinc-400" />
                         <span>
                           {d.monthlyPayment > 0 && estimatedMonths !== null
@@ -637,7 +642,7 @@ export default function DebtsView() {
       {/* Modal de Pago / Abono de Deuda */}
       <AnimatePresence>
         {isPayModalOpen && payingDebt && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
             <motion.div
               role="dialog"
               aria-modal="true"
@@ -645,7 +650,7 @@ export default function DebtsView() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xl space-y-4"
+              className="sheet-panel w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xl space-y-4"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -654,7 +659,7 @@ export default function DebtsView() {
                   </div>
                   <div>
                     <h3 id="debt-pay-modal-title" className="font-bold text-zinc-950 text-sm">
-                      Pagar a Deuda
+                      Pagar a deuda
                     </h3>
                     <p className="text-[11px] text-zinc-400">{payingDebt.creditor} ({payingDebt.type})</p>
                   </div>
@@ -676,7 +681,7 @@ export default function DebtsView() {
 
               {/* Info de Deuda Pendiente */}
               <div className="bg-zinc-50 p-3.5 rounded-2xl border border-zinc-100 flex items-center justify-between text-xs">
-                <span className="text-zinc-500 font-medium">Saldo Restante:</span>
+                <span className="text-zinc-500 font-medium">Saldo restante:</span>
                 <span className="font-bold text-rose-600 text-sm">
                   {formatMoney(payingDebt.remainingAmount, mainCurrency)}
                 </span>
@@ -686,7 +691,7 @@ export default function DebtsView() {
                 {/* Accesos rápidos */}
                 <div>
                   <label className="block text-[11px] font-semibold text-zinc-500 mb-1.5">
-                    Opciones Rápidas de Abono:
+                    Opciones rápidas de abono:
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     {payingDebt.monthlyPayment > 0 && (
@@ -695,7 +700,7 @@ export default function DebtsView() {
                         onClick={() => setPayAmount(Math.min(payingDebt.monthlyPayment, payingDebt.remainingAmount).toString())}
                         className="py-2 px-2.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-800 transition-colors text-left"
                       >
-                        <span className="block text-[10px] text-zinc-400 font-normal">Pagar Cuota</span>
+                        <span className="block text-[11px] text-zinc-400 font-normal">Pagar cuota</span>
                         {formatMoney(payingDebt.monthlyPayment, mainCurrency)}
                       </button>
                     )}
@@ -704,7 +709,7 @@ export default function DebtsView() {
                       onClick={() => setPayAmount(payingDebt.remainingAmount.toString())}
                       className="py-2 px-2.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-800 transition-colors text-left"
                     >
-                      <span className="block text-[10px] text-zinc-400 font-normal">Liquidar Total</span>
+                      <span className="block text-[11px] text-zinc-400 font-normal">Liquidar Total</span>
                       {formatMoney(payingDebt.remainingAmount, mainCurrency)}
                     </button>
                   </div>
@@ -740,7 +745,7 @@ export default function DebtsView() {
                       </option>
                     ))}
                   </select>
-                  <span className="text-[10px] text-zinc-400 mt-1 block">
+                  <span className="text-[11px] text-zinc-400 mt-1 block">
                     Se restará de esta cuenta y se asentará el gasto en «Pago de Deudas & Préstamos» para tu presupuesto.
                   </span>
                 </div>
@@ -773,7 +778,7 @@ export default function DebtsView() {
                     className="py-2.5 px-4 rounded-xl bg-emerald-700 text-xs font-semibold text-white hover:bg-emerald-800 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>{isPaying ? "Procesando..." : "Confirmar Pago"}</span>
+                    <span>{isPaying ? "Procesando..." : "Confirmar pago"}</span>
                   </button>
                 </div>
               </form>
@@ -785,7 +790,7 @@ export default function DebtsView() {
       {/* Modal Crear / Editar Deuda */}
       <AnimatePresence>
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
             <motion.div
               role="dialog"
               aria-modal="true"
@@ -793,11 +798,11 @@ export default function DebtsView() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto"
+              className="sheet-panel w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <h3 id="debt-modal-title" className="text-lg font-bold text-zinc-950">
-                  {editingDebt ? "Editar Compromiso de Deuda" : t.debts.modalTitle}
+                  {editingDebt ? "Editar compromiso de deuda" : t.debts.modalTitle}
                 </h3>
                 <button
                   type="button"
@@ -826,7 +831,7 @@ export default function DebtsView() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
-                      Tipo de Compromiso
+                      Tipo de compromiso
                     </label>
                     <select
                       value={type}

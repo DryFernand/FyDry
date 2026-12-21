@@ -17,6 +17,20 @@
   --color-emerald-950: #2d0b13;
 
   --font-display: var(--font-display), Georgia, serif;
+
+  /* Escala tipográfica de iPhone (Apple HIG, tamaño por defecto): tamaño / interlineado */
+  --text-sm: 0.9375rem; /* Subhead 15 */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1.0625rem; /* Body 17 */
+  --text-base--line-height: 1.375rem;
+  --text-lg: 1.25rem; /* Title 3: 20 */
+  --text-lg--line-height: 1.5625rem;
+  --text-xl: 1.375rem; /* Title 2: 22 */
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem; /* Title 1: 28 */
+  --text-2xl--line-height: 2.125rem;
+  --text-3xl: 2.125rem; /* Large Title 34 */
+  --text-3xl--line-height: 2.5625rem;
 }
 
 @layer base {
@@ -390,6 +404,85 @@ html.dark .glass-pill {
 }
 @media (prefers-reduced-motion: reduce) {
   .camila-blink { animation: none; }
+}
+
+/* ===== Estado al presionar (Apple HIG: todo botón muestra que se tocó) ===== */
+@layer base {
+  button,
+  [role="button"],
+  a[href] {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:not(:disabled):active,
+  [role="button"]:active {
+    transform: scale(0.97);
+    opacity: 0.85;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button:not(:disabled):active,
+    [role="button"]:active {
+      transform: none;
+    }
+  }
+}
+
+/* ===== Listas estilo iPhone: separador fino que empieza después del ícono ===== */
+.ios-list > * + * {
+  background-image: linear-gradient(rgba(60, 60, 67, 0.18), rgba(60, 60, 67, 0.18));
+  background-size: calc(100% - 3.25rem) 1px;
+  background-position: right top;
+  background-repeat: no-repeat;
+}
+html.dark .ios-list > * + * {
+  background-image: linear-gradient(rgba(84, 84, 88, 0.6), rgba(84, 84, 88, 0.6));
+}
+
+/* Segmento seleccionado en oscuro, como en iPhone */
+html.dark .segment-thumb {
+  background: #636366;
+}
+
+/* ===== Hojas (sheets) estilo iPhone, según Apple HIG ===== */
+/* En el teléfono las ventanas suben desde abajo con esquinas superiores redondeadas y un asa;
+   en tablet y PC siguen centradas. */
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@media (max-width: 639.98px) {
+  .sheet-overlay {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+  .sheet-panel {
+    position: relative;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    max-height: 92dvh !important;
+    border-radius: 28px 28px 0 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    /* Zona segura del iPhone: el borde transparente deja ver el fondo de la hoja */
+    border-bottom: env(safe-area-inset-bottom, 0px) solid transparent !important;
+    animation: sheet-up 0.42s cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  /* Asa para indicar que es una hoja */
+  .sheet-panel::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 36px;
+    height: 5px;
+    margin-left: -18px;
+    border-radius: 9999px;
+    background: rgba(120, 120, 128, 0.4);
+    z-index: 1;
+  }
+}
+@media (max-width: 639.98px) and (prefers-reduced-motion: reduce) {
+  .sheet-panel { animation: none; }
 }
 
 /* Print Styles: Elimina encabezados del navegador y evita roturas de tablas/secciones */

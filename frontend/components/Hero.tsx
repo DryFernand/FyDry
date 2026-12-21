@@ -85,7 +85,7 @@ export default function Hero() {
             transition={{ duration: 0.5 }}
             className="group inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-white border border-zinc-200 shadow-xs text-xs font-medium text-zinc-700 hover:border-zinc-300 transition-colors"
           >
-            <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-bold">Nuevo</span>
+            <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[11px] font-bold">Nuevo</span>
             <span>Plan y Metas: cuánto puedes gastar hoy</span>
             <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </motion.a>
@@ -298,7 +298,7 @@ export default function Hero() {
                       >
                         <div className="min-w-0">
                           <div className="text-xs font-medium text-zinc-800 truncate">{m.name}</div>
-                          <div className="text-[10px] text-zinc-400 truncate">{m.meta}</div>
+                          <div className="text-[11px] text-zinc-400 truncate">{m.meta}</div>
                         </div>
                         <span className={`text-xs font-semibold whitespace-nowrap ${m.income ? "text-emerald-600" : "text-zinc-900"}`}>{m.amt}</span>
                       </motion.div>

@@ -163,7 +163,7 @@ export default function OnboardingWizard() {
             onClick={() => router.push("/dashboard")}
             className="w-full py-3 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition-all cursor-pointer shadow-xs"
           >
-            Ir a mi Dashboard
+            Ir a mi dashboard
           </button>
         </motion.div>
       </div>
@@ -232,7 +232,7 @@ export default function OnboardingWizard() {
                   }`}
                 >
                   <div
-                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] ${
                       isActive
                         ? "bg-emerald-700 text-white"
                         : isCompleted

@@ -1,18 +1,16 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { confirmAction } from "@/lib/feedback";
+import SegmentedControl from "@/components/ui/SegmentedControl";
 import { motion, AnimatePresence } from "motion/react";
 import {
   X,
-  ArrowDownRight,
-  ArrowUpRight,
-  ArrowLeftRight,
   Loader2,
   Calendar,
   AlertCircle,
   CheckCircle2,
   DollarSign,
-  CreditCard,
 } from "lucide-react";
 import { AccountItem } from "./types";
 import {
@@ -145,7 +143,7 @@ export default function QuickTransactionModal({
     } else if (newType === "income") {
       setCategory(INCOME_CATEGORIES[0]);
     } else {
-      setCategory(isEn ? "Account Transfer" : "Transferencia entre Cuentas");
+      setCategory(isEn ? "Account Transfer" : "Transferencia entre cuentas");
       // Asegurar que toAccount sea diferente a fromAccount
       if (accounts.length > 1 && (!toAccount || toAccount === fromAccount)) {
         const alt = nonCards.find((a) => a.name !== fromAccount);
@@ -237,6 +235,7 @@ export default function QuickTransactionModal({
           date,
           description: cleanDesc || undefined,
         });
+        confirmAction("Pago de tarjeta registrado");
         window.dispatchEvent(new Event("fydry_storage_updated"));
         window.dispatchEvent(new CustomEvent("fydry_refresh_data"));
         setSuccessMessage(isEn ? "Card payment registered!" : "¡Pago de tarjeta registrado!");
@@ -334,6 +333,7 @@ export default function QuickTransactionModal({
           accountId: fromAccObj?.id,
           date,
         });
+        confirmAction("Gasto registrado");
       } else if (type === "income") {
         created = await createIncomeApi({
           description: cleanDesc,
@@ -343,6 +343,7 @@ export default function QuickTransactionModal({
           accountId: fromAccObj?.id,
           date,
         });
+        confirmAction("Ingreso registrado");
       } else if (type === "transfer") {
         created = await createTransferApi({
           fromAccount: currentFromAccount,
@@ -359,6 +360,7 @@ export default function QuickTransactionModal({
           date,
           affectsBudget,
         });
+        confirmAction("Traspaso registrado");
       }
 
       // Disparar evento para actualizar en vivo toda la app
@@ -425,7 +427,7 @@ export default function QuickTransactionModal({
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs overflow-y-auto"
+          className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs overflow-y-auto"
           onClick={handleClose}
         >
           <motion.div
@@ -437,7 +439,7 @@ export default function QuickTransactionModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby="quick-tx-title"
-            className="w-full max-w-lg bg-white rounded-3xl border border-zinc-200/90 shadow-2xl p-5 sm:p-6 space-y-4 my-auto relative max-h-[92vh] overflow-y-auto"
+            className="sheet-panel w-full max-w-lg bg-white rounded-3xl border border-zinc-200/90 shadow-2xl p-5 sm:p-6 space-y-4 my-auto relative max-h-[92vh] overflow-y-auto"
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-1 border-b border-zinc-100">
@@ -447,7 +449,7 @@ export default function QuickTransactionModal({
                 </div>
                 <div>
                   <h3 id="quick-tx-title" className="text-base sm:text-lg font-bold text-zinc-950 tracking-tight leading-tight">
-                    {isEn ? "Quick Transaction" : "Registrar Transacción"}
+                    {isEn ? "Quick Transaction" : "Registrar transacción"}
                   </h3>
                   <p className="text-[11px] text-zinc-400">
                     {isEn
@@ -468,66 +470,24 @@ export default function QuickTransactionModal({
               </button>
             </div>
 
-            {/* Type Selector (3 Tabs) */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-zinc-100/90 rounded-2xl border border-zinc-200/70">
-              {/* Tab Gasto */}
-              <button
-                type="button"
-                onClick={() => handleTypeChange("expense")}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  type === "expense"
-                    ? "bg-white text-rose-600 shadow-xs border border-rose-200/60"
-                    : "text-zinc-500 hover:text-zinc-900"
-                }`}
-              >
-                <ArrowDownRight className="w-4 h-4 shrink-0 text-rose-500" />
-                <span className="truncate">{isEn ? "Expense" : "Gasto"}</span>
-              </button>
-
-              {/* Tab Ingreso */}
-              <button
-                type="button"
-                onClick={() => handleTypeChange("income")}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  type === "income"
-                    ? "bg-white text-green-600 shadow-xs border border-green-200/60"
-                    : "text-zinc-500 hover:text-zinc-900"
-                }`}
-              >
-                <ArrowUpRight className="w-4 h-4 shrink-0 text-green-500" />
-                <span className="truncate">{isEn ? "Income" : "Ingreso"}</span>
-              </button>
-
-              {/* Tab Transferencia */}
-              <button
-                type="button"
-                onClick={() => handleTypeChange("transfer")}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  type === "transfer"
-                    ? "bg-white text-zinc-950 shadow-xs border border-zinc-200/80 font-bold"
-                    : "text-zinc-500 hover:text-zinc-900"
-                }`}
-              >
-                <ArrowLeftRight className="w-4 h-4 shrink-0 text-zinc-800" />
-                <span className="truncate">{isEn ? "Transfer" : "Transferir"}</span>
-              </button>
-
-              {/* Tab Pagar tarjeta */}
-              <button
-                type="button"
-                onClick={() => handleTypeChange("card_payment")}
-                disabled={cards.length === 0}
-                title={cards.length === 0 ? (isEn ? "You have no credit cards" : "No tienes tarjetas de crédito") : undefined}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                  type === "card_payment"
-                    ? "bg-white text-sky-700 shadow-xs border border-sky-200/70"
-                    : "text-zinc-500 hover:text-zinc-900"
-                }`}
-              >
-                <CreditCard className="w-4 h-4 shrink-0 text-sky-600" />
-                <span className="truncate">{isEn ? "Pay card" : "Pagar TC"}</span>
-              </button>
-            </div>
+            {/* Tipo de transacción: control segmentado estilo iPhone */}
+            <SegmentedControl
+              label={isEn ? "Transaction type" : "Tipo de transacción"}
+              value={type}
+              onChange={handleTypeChange}
+              segments={[
+                { value: "expense", label: isEn ? "Expense" : "Gasto", activeClass: "text-rose-600" },
+                { value: "income", label: isEn ? "Income" : "Ingreso", activeClass: "text-green-600" },
+                { value: "transfer", label: isEn ? "Transfer" : "Transferir" },
+                {
+                  value: "card_payment",
+                  label: isEn ? "Pay card" : "Pagar TC",
+                  activeClass: "text-sky-700",
+                  disabled: cards.length === 0,
+                  title: cards.length === 0 ? (isEn ? "You have no credit cards" : "No tienes tarjetas de crédito") : undefined,
+                },
+              ]}
+            />
 
             {/* Messages */}
             {errorMessage && (
@@ -590,7 +550,7 @@ export default function QuickTransactionModal({
                 <label className="block text-xs font-semibold text-zinc-800 mb-1">
                   {isEn ? "Description" : "Descripción"}{" "}
                   {type === "card_payment" ? (
-                    <span className="text-[10px] text-zinc-400 font-normal">{isEn ? "Optional" : "Opcional"}</span>
+                    <span className="text-[11px] text-zinc-400 font-normal">{isEn ? "Optional" : "Opcional"}</span>
                   ) : (
                     <span className="text-rose-500">*</span>
                   )}
@@ -609,7 +569,7 @@ export default function QuickTransactionModal({
                       : type === "income"
                       ? isEn
                         ? "e.g. Monthly salary, Freelance project, Bonus..."
-                        : "Ej. Salario quincenal, Proyecto freelance, Comisión..."
+                        : "Ej. Salario quincenal, proyecto freelance, comisión..."
                       : type === "card_payment"
                       ? isEn
                         ? "Credit card payment"
@@ -677,7 +637,7 @@ export default function QuickTransactionModal({
                     {type === "transfer"
                       ? isEn
                         ? "From Account (Source)"
-                        : "Cuenta Origen"
+                        : "Cuenta origen"
                       : type === "card_payment"
                       ? isEn
                         ? "Pay from"
@@ -685,10 +645,10 @@ export default function QuickTransactionModal({
                       : type === "expense"
                       ? isEn
                         ? "Paid From (Account)"
-                        : "Cuenta a Debitar"
+                        : "Cuenta a debitar"
                       : isEn
                       ? "Deposited Into (Account)"
-                      : "Cuenta de Destino"}
+                      : "Cuenta de destino"}
                   </label>
                   <select
                     value={effectiveFrom}
@@ -712,7 +672,7 @@ export default function QuickTransactionModal({
                 {type === "transfer" && (
                   <div>
                     <label className="block text-xs font-semibold text-zinc-800 mb-1">
-                      {isEn ? "To Account (Destination)" : "Cuenta Destino"}
+                      {isEn ? "To Account (Destination)" : "Cuenta destino"}
                     </label>
                     <select
                       value={effectiveTo}
@@ -775,7 +735,7 @@ export default function QuickTransactionModal({
                     <span>
                       {isEn ? "Bank Fee" : "Comisión"} ({currencySymbol(quickCurrency)})
                     </span>
-                    <span className="text-[10px] text-zinc-400 font-normal">
+                    <span className="text-[11px] text-zinc-400 font-normal">
                       {type === "card_payment" && !taxTouched
                         ? `${Math.round(taxRate * 100000) / 1000}% DGII, editable`
                         : isEn ? "Optional" : "Opcional"}
@@ -809,7 +769,7 @@ export default function QuickTransactionModal({
                 parsedAmountPreview > 0 && (
                   <div className="p-3 bg-zinc-50 rounded-2xl border border-zinc-200/70 text-xs space-y-2">
                     <div className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
-                      {isEn ? "Balance Preview" : "Desglose y Saldos Estimados"}
+                      {isEn ? "Balance Preview" : "Desglose y saldos estimados"}
                     </div>
 
                     {/* Origen */}
@@ -932,15 +892,15 @@ export default function QuickTransactionModal({
                       {type === "expense"
                         ? isEn
                           ? "Record Expense"
-                          : "Registrar Gasto"
+                          : "Registrar gasto"
                         : type === "income"
                         ? isEn
                           ? "Record Income"
-                          : "Registrar Ingreso"
+                          : "Registrar ingreso"
                         : type === "card_payment"
                         ? isEn
                           ? "Pay Card"
-                          : "Pagar Tarjeta"
+                          : "Pagar tarjeta"
                         : isEn
                         ? "Confirm Transfer"
                         : "Realizar Traspaso"}

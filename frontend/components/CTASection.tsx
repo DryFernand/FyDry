@@ -42,7 +42,7 @@ export default function CTASection() {
                 whileTap={{ scale: 0.97 }}
                 className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white hover:bg-zinc-100 text-zinc-950 font-semibold text-sm transition-all shadow-md"
               >
-                <span>Empezar Gratis</span>
+                <span>Empezar gratis</span>
                 <ArrowRight className="w-4 h-4" />
               </motion.a>
             </div>

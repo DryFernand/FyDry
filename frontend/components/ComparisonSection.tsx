@@ -25,7 +25,7 @@ const comparisons = [
     fydry: "Onboarding guiado y categorías listas para usar",
   },
   {
-    feature: "Privacidad y Control",
+    feature: "Privacidad y control",
     traditional: "Apps tradicionales que venden datos a intermediarios de crédito",
     fydry: "No vendemos tus datos, conexión cifrada y exportación CSV en 1 clic",
   },
@@ -83,7 +83,7 @@ export default function ComparisonSection() {
                   <X className="w-3.5 h-3.5" />
                 </div>
                 <h3 className="text-sm font-semibold text-zinc-600 uppercase tracking-wider">
-                  Métodos Tradicionales & Hojas de Cálculo
+                  Métodos tradicionales & hojas de cálculo
                 </h3>
               </div>
 
@@ -108,10 +108,10 @@ export default function ComparisonSection() {
                     <Check className="w-3.5 h-3.5" />
                   </div>
                   <h3 className="text-sm font-bold text-zinc-900 uppercase tracking-wider">
-                    El Método FyDry
+                    El método FyDry
                   </h3>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold border border-emerald-200/60">
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold border border-emerald-200/60">
                   Recomendado
                 </span>
               </div>

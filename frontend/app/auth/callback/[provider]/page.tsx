@@ -177,7 +177,7 @@ export default function AuthCallbackPage({ params }: CallbackProps) {
             <div className="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
               <AlertCircle className="w-6 h-6" />
             </div>
-            <h2 className="text-lg font-bold text-zinc-950">{isGmail ? "No se pudo conectar Gmail" : "Error de Autenticación"}</h2>
+            <h2 className="text-lg font-bold text-zinc-950">{isGmail ? "No se pudo conectar Gmail" : "Error de autenticación"}</h2>
             <p className="text-xs text-red-600">{errorMsg}</p>
             <div className="pt-3">
               <button
@@ -185,7 +185,7 @@ export default function AuthCallbackPage({ params }: CallbackProps) {
                 onClick={() => router.push(isGmail ? "/dashboard" : "/login")}
                 className="w-full py-2.5 px-4 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition-colors"
               >
-                {isGmail ? "Volver al panel" : "Volver al Login"}
+                {isGmail ? "Volver al panel" : "Volver al login"}
               </button>
             </div>
           </div>

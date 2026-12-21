@@ -61,14 +61,14 @@ function FlipPlasticCard({ acc, skin, onClick }: { acc: AccountItem; skin: CardS
               <span className="block text-[11px] font-semibold uppercase tracking-[.2em] truncate" style={{ color: skin.accent }}>
                 {skin.issuer}
               </span>
-              <span className="block text-[9px] font-bold uppercase tracking-wider" style={{ color: skin.sub }}>
+              <span className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: skin.sub }}>
                 {isCredit ? "Crédito" : "Débito"}
               </span>
             </span>
           </div>
 
           <div>
-            <div className="text-[10px] uppercase tracking-widest" style={{ color: skin.sub }}>
+            <div className="text-[11px] uppercase tracking-widest" style={{ color: skin.sub }}>
               {isCredit ? "Crédito disponible" : "Disponible"}
             </div>
             <div className="text-[19px] font-semibold leading-tight">{availText}</div>
@@ -142,7 +142,7 @@ function BanknoteCard({ acc, skin, onClick }: { acc: AccountItem; skin: CardSkin
       </svg>
 
       <div className="absolute inset-0 flex flex-col items-center justify-between py-[9%] px-[11%]">
-        <div className="w-full flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[.25em]" style={{ color: skin.sub }}>
+        <div className="w-full flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[.25em]" style={{ color: skin.sub }}>
           <span>{symbol}</span>
           <span className="truncate min-w-0">{acc.name || skin.issuer}</span>
           <span>{symbol}</span>
@@ -190,7 +190,7 @@ export default function AccountCard({ acc, onClick }: { acc: AccountItem; onClic
 
       {/* Disponible + número/red */}
       <div>
-        <div className="text-[10px] uppercase tracking-widest" style={{ color: skin.sub }}>
+        <div className="text-[11px] uppercase tracking-widest" style={{ color: skin.sub }}>
           {availLabel}
         </div>
         <div className="text-[21px] font-semibold leading-tight">{availText}</div>

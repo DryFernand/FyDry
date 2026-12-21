@@ -174,7 +174,7 @@ export default function LoginForm({
         {/* Email Input */}
         <div>
           <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
-            Correo Electrónico
+            Correo electrónico
           </label>
           <div className="relative">
             <input
@@ -251,7 +251,7 @@ export default function LoginForm({
             <Loader2 className="w-4 h-4 animate-spin text-white" />
           ) : (
             <>
-              <span>Iniciar Sesión</span>
+              <span>Iniciar sesión</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </>
           )}

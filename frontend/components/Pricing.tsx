@@ -34,7 +34,7 @@ export default function Pricing() {
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-zinc-200 text-zinc-800 text-xs font-semibold mb-3 shadow-xs"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Precios Simples y Transparentes</span>
+            <span>Precios simples y transparentes</span>
           </motion.div>
           <motion.h2
             initial={{ opacity: 0, y: 15 }}
@@ -68,7 +68,7 @@ export default function Pricing() {
           >
             <div>
               <div className="text-sm font-bold text-white flex items-center gap-1.5">
-                <span>FyDry Gratis</span>
+                <span>FyDry gratis</span>
                 <Sparkles className="w-4 h-4 text-emerald-400" />
               </div>
               <div className="text-xs text-zinc-400 mt-1">Todo lo que la app hace hoy, sin costo.</div>
@@ -104,7 +104,7 @@ export default function Pricing() {
             className="p-7 rounded-2xl bg-white border border-zinc-200 shadow-xs flex flex-col justify-between relative"
           >
             <div className="absolute top-4 right-4">
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[10px] font-bold border border-amber-200/60 inline-flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[11px] font-bold border border-amber-200/60 inline-flex items-center gap-1">
                 <Clock className="w-3 h-3" />
                 Próximamente
               </span>
