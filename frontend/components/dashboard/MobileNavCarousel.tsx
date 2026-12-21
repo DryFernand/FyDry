@@ -45,7 +45,7 @@ export default function MobileNavCarousel({ items, activeId, onSelect }: MobileN
       role="tablist"
       aria-label="Pantallas de FyDry"
       // relative: offsetLeft de los íconos se mide desde la pista. Padding de media pista a cada lado: así también el primero y el último pueden quedar en el centro
-      className="relative flex-1 min-w-0 flex items-end overflow-x-auto overscroll-x-contain scrollbar-none touch-pan-x px-[calc(50%-2rem)] [mask-image:linear-gradient(to_right,transparent,black_18%,black_82%,transparent)]"
+      className="relative flex-1 min-w-0 flex items-center overflow-x-auto overscroll-x-contain scrollbar-none touch-pan-x py-1 px-[calc(50%-2.25rem)] [mask-image:linear-gradient(to_right,transparent,black_14%,black_86%,transparent)]"
     >
       {items.map((item) => {
         const Icon = item.icon;
@@ -61,18 +61,20 @@ export default function MobileNavCarousel({ items, activeId, onSelect }: MobileN
             role="tab"
             aria-selected={isActive}
             onClick={() => onSelect(item.id)}
-            className="shrink-0 w-16 flex flex-col items-center gap-0.5 py-1.5 cursor-pointer select-none [-webkit-tap-highlight-color:transparent]"
+            className={`shrink-0 w-[4.5rem] h-14 flex flex-col items-center justify-center gap-0.5 rounded-full border border-transparent cursor-pointer select-none [-webkit-tap-highlight-color:transparent] transition-[background-color,box-shadow,border-color] duration-300 motion-reduce:transition-none ${
+              isActive ? "glass-pill" : ""
+            }`}
           >
-            <span
-              className={`flex items-center justify-center w-9 h-9 rounded-2xl transition-[transform,background-color,color] duration-300 ease-out motion-reduce:transition-none ${
-                isActive ? "scale-110 bg-emerald-700 text-white shadow-md" : "scale-90 text-zinc-400"
+            <Icon
+              className={`w-5 h-5 transition-[transform,color] duration-300 ease-out motion-reduce:transition-none ${
+                isActive ? "scale-110 text-zinc-950" : "text-zinc-500"
               }`}
-            >
-              <Icon className="w-5 h-5" aria-hidden="true" />
-            </span>
+              strokeWidth={isActive ? 2.4 : 2}
+              aria-hidden="true"
+            />
             <span
-              className={`max-w-full truncate text-[10px] leading-tight transition-colors duration-300 ${
-                isActive ? "text-zinc-950 font-semibold" : "text-zinc-400 font-medium"
+              className={`max-w-full px-1 truncate text-[10px] leading-tight transition-colors duration-300 ${
+                isActive ? "text-zinc-950 font-semibold" : "text-zinc-500 font-medium"
               }`}
             >
               {item.label}

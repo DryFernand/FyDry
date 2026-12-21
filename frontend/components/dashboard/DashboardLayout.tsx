@@ -667,7 +667,7 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
           </div>
         </div>
 
-        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 max-w-7xl mx-auto w-full print:p-0 print:m-0 print:max-w-none">
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-32 md:pb-8 max-w-7xl mx-auto w-full print:p-0 print:m-0 print:max-w-none">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
@@ -692,28 +692,32 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
       </div>
 
       {/* Mobile Bottom Navigation Dock */}
+      {/* Dock flotante de vidrio: carrusel de pantallas y, a la derecha, el botón de registrar */}
       <nav
         aria-label="Navegación inferior móvil"
-        className={`md:hidden fixed bottom-0 inset-x-0 bg-white/90 backdrop-blur-md border-t border-zinc-200/80 z-30 pb-[env(safe-area-inset-bottom)] px-3 py-1.5 print:hidden transition-transform duration-300 ${hideBottomBar ? "translate-y-full" : "translate-y-0"}`}
+        className={`md:hidden fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 print:hidden transition-transform duration-300 ${hideBottomBar ? "translate-y-[calc(100%+2rem)]" : "translate-y-0"}`}
       >
-        <div className="flex items-center gap-2 max-w-md mx-auto">
-          {/* Se arrastra para ver todas las pantallas; la que tocas se abre y se centra */}
-          <MobileNavCarousel
-            items={navGroups.flatMap((group) => group.items)}
-            activeId={activeTab}
-            onSelect={(tab) => {
-              setActiveTab(tab);
-              setActiveDraft(null);
-            }}
-          />
+        <div aria-hidden="true" className="glass-glow pointer-events-none absolute left-1/2 -translate-x-1/2 -bottom-8 w-3/4 h-24" />
+        <div className="relative max-w-md mx-auto flex items-center gap-2">
+          <div className="glass-dock rounded-full flex-1 min-w-0">
+            {/* Se arrastra para ver todas las pantallas; la que tocas se abre y se centra */}
+            <MobileNavCarousel
+              items={navGroups.flatMap((group) => group.items)}
+              activeId={activeTab}
+              onSelect={(tab) => {
+                setActiveTab(tab);
+                setActiveDraft(null);
+              }}
+            />
+          </div>
           <button
             type="button"
             onClick={() => setIsQuickModalOpen(true)}
             title={language === "en" ? "Record Transaction" : "Registrar Transacción"}
             aria-label={language === "en" ? "Record Transaction" : "Registrar Transacción"}
-            className="w-11 h-11 rounded-full bg-emerald-700 text-white flex items-center justify-center shadow-md active:scale-95 transition-transform hover:bg-emerald-800 cursor-pointer shrink-0"
+            className="shrink-0 w-14 h-14 rounded-full bg-emerald-700 text-white flex items-center justify-center shadow-[0_6px_18px_rgba(110,34,52,0.45),inset_0_1px_0_rgba(255,255,255,0.25)] border border-white/20 active:scale-95 transition-transform cursor-pointer"
           >
-            <Plus className="w-5 h-5" />
+            <Plus className="w-6 h-6" strokeWidth={2.5} />
           </button>
         </div>
       </nav>

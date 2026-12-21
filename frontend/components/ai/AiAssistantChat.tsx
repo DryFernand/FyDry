@@ -2318,7 +2318,7 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
             title="Camila · Asistente de Bienestar Financiero"
             aria-label="Abrir chat con Camila"
             style={hidden ? { pointerEvents: "none" } : undefined}
-            className="fixed bottom-24 md:bottom-6 right-5 md:right-6 z-40 bg-[#080A0E] text-white border border-cyan-500/30 hover:border-cyan-400/60 shadow-xl rounded-2xl w-13 h-13 min-w-[52px] min-h-[52px] flex items-center justify-center transition-all cursor-pointer group overflow-visible"
+            className="fixed bottom-28 md:bottom-6 right-5 md:right-6 z-40 bg-[#080A0E] text-white border border-cyan-500/30 hover:border-cyan-400/60 shadow-xl rounded-2xl w-13 h-13 min-w-[52px] min-h-[52px] flex items-center justify-center transition-all cursor-pointer group overflow-visible"
           >
             <div className="w-full h-full rounded-2xl overflow-hidden flex items-center justify-center">
               <CamilaFace expression="happy" interactiveGaze={false} />

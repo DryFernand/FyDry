@@ -349,6 +349,35 @@ html.dark :is(.bg-emerald-500, .bg-emerald-600, .bg-emerald-700, .bg-emerald-800
   color: revert-layer; /* el color original de Tailwind */
 }
 
+/* ===== Dock de navegación móvil: vidrio esmerilado flotante ===== */
+.glass-dock {
+  background: rgba(255, 255, 255, 0.55);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 12px 32px rgba(45, 11, 19, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.glass-pill {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 14px rgba(45, 11, 19, 0.12), inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+/* Brillo vino/rosa difuminado debajo del dock */
+.glass-glow {
+  background: radial-gradient(closest-side, rgba(192, 99, 120, 0.55), rgba(154, 56, 80, 0.25) 55%, transparent);
+  filter: blur(18px);
+}
+html.dark .glass-dock {
+  background: rgba(44, 44, 46, 0.55);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+html.dark .glass-pill {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
 /* Print Styles: Elimina encabezados del navegador y evita roturas de tablas/secciones */
 @media print {
   @page {
