@@ -378,6 +378,20 @@ html.dark .glass-pill {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
+/* Parpadeo del ícono de Camila */
+@keyframes camila-blink {
+  0%, 90%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(0.1); }
+}
+.camila-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: camila-blink 4.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .camila-blink { animation: none; }
+}
+
 /* Print Styles: Elimina encabezados del navegador y evita roturas de tablas/secciones */
 @media print {
   @page {

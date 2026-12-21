@@ -45,7 +45,7 @@ import {
 import { AccountItem } from "@/components/dashboard/types";
 import { formatMoney, currencySymbol, todayISO, isLiability, transferTax, DEFAULT_TRANSFER_TAX_RATE, parseAmount } from "@/lib/money";
 import MoneyInput from "@/components/ui/MoneyInput";
-import CamilaFace from "@/components/ai/CamilaFace";
+import CamilaGlassIcon from "@/components/ai/CamilaGlassIcon";
 
 export interface PendingAction {
   id: string;
@@ -2318,11 +2318,9 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
             title="Camila · Asistente de Bienestar Financiero"
             aria-label="Abrir chat con Camila"
             style={hidden ? { pointerEvents: "none" } : undefined}
-            className="fixed bottom-28 md:bottom-6 right-5 md:right-6 z-40 bg-[#080A0E] text-white border border-cyan-500/30 hover:border-cyan-400/60 shadow-xl rounded-2xl w-13 h-13 min-w-[52px] min-h-[52px] flex items-center justify-center transition-all cursor-pointer group overflow-visible"
+            className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-6 right-[max(0.75rem,calc((100vw-28rem)/2))] md:right-6 z-40 w-14 h-14 rounded-full shadow-[0_10px_24px_rgba(70,110,235,0.45)] cursor-pointer overflow-visible"
           >
-            <div className="w-full h-full rounded-2xl overflow-hidden flex items-center justify-center">
-              <CamilaFace expression="happy" interactiveGaze={false} />
-            </div>
+            <CamilaGlassIcon />
             <span className="absolute -top-1 -right-1 flex h-3 w-3">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
@@ -2422,12 +2420,8 @@ export default function AiAssistantChat({ hidden = false }: { hidden?: boolean }
 
               {/* Centro: Identidad del Asistente */}
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-7 rounded-xl bg-[#080A0E] border border-cyan-500/30 flex items-center justify-center shadow-xs shrink-0 overflow-hidden">
-                  <CamilaFace
-                    expression={isLoading ? "thinking" : isTyping ? "happy" : "neutral"}
-                    speaking={isTyping}
-                    interactiveGaze={false}
-                  />
+                <div className="w-9 h-9 rounded-full shrink-0 shadow-[0_4px_12px_rgba(70,110,235,0.35)]">
+                  <CamilaGlassIcon />
                 </div>
                 <div className="flex flex-col">
                   <span className="text-xs font-semibold text-zinc-900 tracking-tight leading-tight">

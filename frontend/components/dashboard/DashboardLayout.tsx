@@ -53,7 +53,6 @@ import {
 import { useLanguage } from "@/context/LanguageContext";
 import { syncPushSubscription } from "@/lib/pushNotifications";
 import AiAssistantChat from "@/components/ai/AiAssistantChat";
-import CamilaGuidedTour from "@/components/ai/CamilaGuidedTour";
 
 const GMAIL_AUTOSCAN_KEY = "fydry_gmail_autoscan_at";
 const GMAIL_AUTOSCAN_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -94,7 +93,6 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isQuickModalOpen, setIsQuickModalOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isTourOpen, setIsTourOpen] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -347,30 +345,6 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isLoadingAuth, isLocked]);
-
-  // Recorrido guiado post-registro con Camila (se abre automáticamente al llegar del registro/onboarding si aún no se ha completado)
-  useEffect(() => {
-    if (isLoadingAuth || typeof window === "undefined" || isDemo) return;
-    const forceStart = localStorage.getItem("fydry_start_camila_tour") === "1";
-    const globalDone = localStorage.getItem("fydry_camila_tour_done") === "1";
-    const userDone =
-      currentUser?.id &&
-      localStorage.getItem(`fydry_camila_tour_done_${currentUser.id}`) === "1";
-    if (forceStart || (!globalDone && !userDone)) {
-      setIsTourOpen(true);
-    }
-  }, [isLoadingAuth, currentUser?.id, isDemo]);
-
-  const handleCloseTour = () => {
-    if (typeof window !== "undefined" && !isDemo) {
-      localStorage.removeItem("fydry_start_camila_tour");
-      localStorage.setItem("fydry_camila_tour_done", "1");
-      if (currentUser?.id) {
-        localStorage.setItem(`fydry_camila_tour_done_${currentUser.id}`, "1");
-      }
-    }
-    setIsTourOpen(false);
-  };
 
   const handleExitDemo = (destination: "/" | "/register") => {
     exitDemoMode();
@@ -748,19 +722,7 @@ export default function DashboardLayout({ demoMode = false }: DashboardLayoutPro
       />
 
       {/* Asistente Flotante de IA */}
-      <AiAssistantChat hidden={hideBottomBar || isTourOpen || isLocked} />
-
-      {/* Recorrido Guiado Post-Registro con el Rostro de Camila */}
-      <CamilaGuidedTour
-        isOpen={isTourOpen}
-        activeTab={activeTab}
-        onNavigateTab={(tab) => {
-          setActiveTab(tab);
-          setActiveDraft(null);
-        }}
-        onClose={handleCloseTour}
-        userName={currentUser?.full_name}
-      />
+      <AiAssistantChat hidden={hideBottomBar || isLocked} />
     </div>
   );
 }
