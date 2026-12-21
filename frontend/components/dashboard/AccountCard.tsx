@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { AccountItem } from "./types";
-import { availableFunds, formatMoney } from "@/lib/money";
+import { availableFunds, formatMoney, currencySymbol } from "@/lib/money";
 import { getCardSkin, detectNetwork, lastFour, type CardSkin } from "./cardSkins";
 
 function NetworkMark({ network, color }: { network: ReturnType<typeof detectNetwork>; color: string }) {
@@ -115,10 +115,52 @@ function FlipPlasticCard({ acc, skin, onClick }: { acc: AccountItem; skin: CardS
 }
 
 /** Tarjeta visual estilo físico. Muestra solo el monto disponible. */
+/**
+ * Efectivo con forma de billete: marco doble con esquinas cóncavas y medallón central con el símbolo.
+ * El SVG usa la misma proporción que la tarjeta (1.586), así se estira sin deformar las esquinas.
+ */
+function BanknoteCard({ acc, skin, onClick }: { acc: AccountItem; skin: CardSkin; onClick?: () => void }) {
+  const line = skin.accent;
+  const symbol = currencySymbol(acc.currency);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{ background: skin.background, color: skin.fg }}
+      className="relative text-left w-full aspect-[1.586] rounded-2xl overflow-hidden shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all cursor-pointer"
+    >
+      <svg aria-hidden="true" viewBox="0 0 317 200" preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
+        <rect x="9" y="9" width="299" height="182" rx="6" fill="none" stroke={line} strokeOpacity=".55" strokeWidth="3" />
+        <path
+          d="M38 24 H279 A14 14 0 0 0 293 38 V162 A14 14 0 0 0 279 176 H38 A14 14 0 0 0 24 162 V38 A14 14 0 0 0 38 24 Z"
+          fill="none"
+          stroke={line}
+          strokeOpacity=".45"
+          strokeWidth="2.5"
+        />
+        <circle cx="158.5" cy="100" r="44" fill="#ffffff" fillOpacity=".07" stroke={line} strokeOpacity=".6" strokeWidth="3" />
+      </svg>
+
+      <div className="absolute inset-0 flex flex-col items-center justify-between py-[9%] px-[11%]">
+        <div className="w-full flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[.25em]" style={{ color: skin.sub }}>
+          <span>{symbol}</span>
+          <span className="truncate min-w-0">{acc.name || skin.issuer}</span>
+          <span>{symbol}</span>
+        </div>
+        <span className="text-[26px] font-black leading-none" style={{ color: skin.accent }}>
+          {symbol}
+        </span>
+        <span className="text-[17px] font-semibold leading-none tracking-tight">{formatMoney(acc.balance, acc.currency)}</span>
+      </div>
+    </button>
+  );
+}
+
 export default function AccountCard({ acc, onClick }: { acc: AccountItem; onClick?: () => void }) {
   const skin = getCardSkin(acc);
   // El chip solo lo tienen las tarjetas plásticas (crédito/débito): esas se voltean como una tarjeta real
   if (skin.chip) return <FlipPlasticCard acc={acc} skin={skin} onClick={onClick} />;
+  if (skin.kind === "cash") return <BanknoteCard acc={acc} skin={skin} onClick={onClick} />;
 
   const network = detectNetwork(acc);
   const l4 = lastFour(acc);
@@ -140,7 +182,7 @@ export default function AccountCard({ acc, onClick }: { acc: AccountItem; onClic
           {skin.issuer}
         </span>
         <span className="text-[11px] shrink-0" style={{ color: skin.sub }}>
-          {isCredit ? "Crédito" : acc.type === "savings" ? "Meta de ahorro" : acc.type === "cash" ? "Billete" : acc.type === "wallet" ? "Digital" : "Cuenta"}
+          {isCredit ? "Crédito" : acc.type === "savings" ? "Meta de ahorro" : acc.type === "wallet" ? "Digital" : "Cuenta"}
         </span>
       </div>
 
