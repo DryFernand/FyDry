@@ -1,5 +1,7 @@
 // Service Worker para FyDry — la app abre sin conexión y recibe notificaciones push en PC y teléfono
-const CACHE_NAME = "fydry-shell-v2";
+// ponytail: subir este número cuando cambie el diseño, para que todos los teléfonos descarten la copia
+// sin conexión vieja en su próxima visita con internet. Si se vuelve tedioso, generarlo en cada build.
+const CACHE_NAME = "fydry-shell-v3";
 // Páginas que deben abrir sin internet aunque no se hayan visitado en esta sesión
 const SHELL = ["/dashboard", "/login", "/manifest.json", "/logo_vino.png", "/logo_negro.png"];
 // Sin respuesta en este tiempo (señal débil), se usa la copia guardada si existe
@@ -8,7 +10,7 @@ const NETWORK_TIMEOUT_MS = 4000;
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   // Si alguna falla no se bloquea la instalación: se guardan al visitarlas
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(url)))));
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(new Request(url, { cache: "reload" }))))));
 });
 
 self.addEventListener("activate", (event) => {
