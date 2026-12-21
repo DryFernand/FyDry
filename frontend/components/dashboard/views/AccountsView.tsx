@@ -32,8 +32,7 @@ import ScreenSkeleton from "../ScreenSkeleton";
 type AccountType = "bank" | "credit_card" | "debit_card" | "card" | "wallet" | "cash" | "savings";
 
 export default function AccountsView() {
-  const { t, language } = useLanguage();
-  const isEn = language === "en";
+  const { t } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [accounts, setAccounts] = useState<AccountItem[]>([]);
   const [statementsByAccount, setStatementsByAccount] = useState<Record<string, CardStatementItem>>({});
@@ -295,37 +294,9 @@ export default function AccountsView() {
       {/* Account Items List */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {accounts.map((acc) => {
-          const stmt = acc.type === "credit_card" ? statementsByAccount[acc.id] : undefined;
           return (
-            <div key={acc.id} className="space-y-2">
+            <div key={acc.id}>
               <AccountCard acc={acc} onClick={() => setDetailAccount(acc)} />
-              {stmt && (
-                <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200/80 px-3.5 py-2.5 space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-emerald-950">
-                      {isEn ? "Payment to avoid interest" : "Pago para no generar intereses"}
-                    </span>
-                    <span className="font-bold text-emerald-800 shrink-0">
-                      {formatMoney(stmt.payment_no_interest, stmt.currency || acc.currency)}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[10px] text-emerald-900/75">
-                    <span>
-                      {isEn ? "Cutoff:" : "Corte:"} {stmt.next_cutoff_date}
-                    </span>
-                    {stmt.due_date && (
-                      <span>
-                        {isEn ? "Due:" : "Límite:"} {stmt.due_date}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[10px] text-zinc-500">
-                    {isEn
-                      ? "Estimated based on transactions recorded in FyDry"
-                      : "Estimado según los movimientos registrados en FyDry"}
-                  </p>
-                </div>
-              )}
             </div>
           );
         })}
