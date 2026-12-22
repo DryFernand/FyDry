@@ -1,6 +1,6 @@
 // Self-check (Node 22.6+): node lib/money.check.mjs
 import assert from "node:assert/strict";
-import { parseAmount, availableFunds, netWorthByCurrency, todayISO, formatMoney, formatAmountInput, accountOptionAmount } from "./money.ts";
+import { parseAmount, availableFunds, balanceByCurrency, netWorthByCurrency, todayISO, formatMoney, formatAmountInput, accountOptionAmount } from "./money.ts";
 
 assert.equal(parseAmount("1,500"), 1500);
 assert.equal(parseAmount("1,500.50"), 1500.5);
@@ -19,6 +19,7 @@ assert.equal(availableFunds(bank), 150);
 assert.equal(availableFunds(card), 200);
 assert.equal(availableFunds(noLimitCard), Infinity);
 assert.deepEqual(netWorthByCurrency([bank, card, usd]), { DOP: -200, USD: 20 });
+assert.deepEqual(Object.entries(balanceByCurrency([usd, bank, card])), [["DOP", 400], ["USD", 20]]);
 
 // 23:30 hora local nunca salta al día siguiente
 assert.equal(todayISO(new Date(2026, 9, 12, 23, 30)), "2026-10-12");

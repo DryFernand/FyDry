@@ -70,14 +70,19 @@ export function accountOptionAmount(acc: AccountItem, en = false): string {
   return `${en ? "Available" : "Disponible"} ${formatMoney(avail, acc.currency)}`;
 }
 
-/** Patrimonio neto por moneda: activos menos deuda de tarjetas. Nunca mezcla DOP con USD. */
-export function netWorthByCurrency(accounts: AccountItem[]): Record<string, number> {
+/** Suma de saldos por moneda, con DOP primero. Nunca mezcla DOP con USD. */
+export function balanceByCurrency(accounts: Pick<AccountItem, "balance" | "currency">[]): Record<string, number> {
   const totals: Record<string, number> = {};
   for (const acc of accounts) {
     const cur = acc.currency || "DOP";
-    totals[cur] = (totals[cur] || 0) + (isLiability(acc) ? -acc.balance : acc.balance);
+    totals[cur] = (totals[cur] || 0) + acc.balance;
   }
-  return totals;
+  return "DOP" in totals ? { DOP: totals.DOP, ...totals } : totals;
+}
+
+/** Patrimonio neto por moneda: activos menos deuda de tarjetas. */
+export function netWorthByCurrency(accounts: AccountItem[]): Record<string, number> {
+  return balanceByCurrency(accounts.map((acc) => (isLiability(acc) ? { ...acc, balance: -acc.balance } : acc)));
 }
 
 export function currencySymbol(currency: string = "DOP"): string {

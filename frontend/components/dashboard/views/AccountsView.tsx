@@ -24,7 +24,7 @@ import {
   fetchCardStatementsApi,
   type CardStatementItem,
 } from "@/lib/api";
-import { currencySymbol, formatMoney, parseAmount } from "@/lib/money";
+import { balanceByCurrency, currencySymbol, formatMoney, parseAmount } from "@/lib/money";
 import ConfirmDialog, { useEscapeKey } from "../ConfirmDialog";
 import MoneyInput from "@/components/ui/MoneyInput";
 import AccountCard from "../AccountCard";
@@ -81,21 +81,15 @@ export default function AccountsView() {
     };
   }, []);
 
-  const bankTotal = accounts
-    .filter((a) => a.type === "bank")
-    .reduce((acc, curr) => acc + curr.balance, 0);
+  const mainCurrency = accounts.some((a) => (a.currency || "DOP") === "DOP") ? "DOP" : accounts[0]?.currency || "DOP";
 
-  const creditCardTotal = accounts
-    .filter((a) => a.type === "credit_card")
-    .reduce((acc, curr) => acc + curr.balance, 0);
-
-  const savingsTotal = accounts
-    .filter((a) => a.type === "savings")
-    .reduce((acc, curr) => acc + curr.balance, 0);
-
-  const debitAndOtherTotal = accounts
-    .filter((a) => a.type === "debit_card" || a.type === "card" || a.type === "wallet" || a.type === "cash")
-    .reduce((acc, curr) => acc + curr.balance, 0);
+  // Una línea por moneda: sumar pesos con dólares daría una cifra falsa
+  const renderTotals = (types: AccountType[]) => {
+    const totals = Object.entries(balanceByCurrency(accounts.filter((a) => types.includes(a.type))));
+    return (totals.length > 0 ? totals : [[mainCurrency, 0] as const]).map(([cur, total]) => (
+      <div key={cur}>{formatMoney(total, cur)}</div>
+    ));
+  };
 
   const openCreateModal = () => {
     setEditingAccount(null);
@@ -231,7 +225,7 @@ export default function AccountsView() {
             <Building2 className="w-4 h-4 text-zinc-500" />
           </div>
           <div className="text-2xl font-bold tracking-tight text-zinc-950">
-            {formatMoney(bankTotal, accounts[0]?.currency || "DOP")}
+            {renderTotals(["bank"])}
           </div>
           <div className="text-[11px] text-zinc-400">
             {accounts.filter((a) => a.type === "bank").length} cuentas activas
@@ -245,7 +239,7 @@ export default function AccountsView() {
             <CreditCard className="w-4 h-4 text-zinc-500" />
           </div>
           <div className="text-2xl font-bold tracking-tight text-zinc-950">
-            {formatMoney(creditCardTotal, accounts[0]?.currency || "DOP")}
+            {renderTotals(["credit_card"])}
           </div>
           <div className="text-[11px] text-zinc-400">
             {accounts.filter((a) => a.type === "credit_card").length} tarjetas · pendiente por pagar
@@ -259,7 +253,7 @@ export default function AccountsView() {
             <PiggyBank className="w-4 h-4 text-zinc-500" />
           </div>
           <div className="text-2xl font-bold tracking-tight text-zinc-950">
-            {formatMoney(savingsTotal, accounts[0]?.currency || "DOP")}
+            {renderTotals(["savings"])}
           </div>
           <div className="text-[11px] text-zinc-400">
             {accounts.filter((a) => a.type === "savings").length} fondos de ahorro
@@ -273,7 +267,7 @@ export default function AccountsView() {
             <Wallet className="w-4 h-4 text-zinc-500" />
           </div>
           <div className="text-2xl font-bold tracking-tight text-zinc-950">
-            {formatMoney(debitAndOtherTotal, accounts[0]?.currency || "DOP")}
+            {renderTotals(["debit_card", "card", "wallet", "cash"])}
           </div>
           <div className="text-[11px] text-zinc-400">
             {accounts.filter((a) => a.type !== "bank" && a.type !== "credit_card" && a.type !== "savings").length} billeteras / efectivo
