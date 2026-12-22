@@ -263,11 +263,11 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
           </div>
 
           {/* Botones de acción rápida */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={() => onNavigate("expenses")}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 py-3 px-5 rounded-2xl bg-white hover:bg-zinc-100 text-zinc-950 text-xs font-bold shadow-md transition-all active:scale-[0.98] cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 py-3 px-2 sm:px-5 rounded-2xl bg-white hover:bg-zinc-100 text-zinc-950 text-xs font-bold shadow-md transition-all active:scale-[0.98] cursor-pointer"
             >
               <Plus className="w-4 h-4 text-zinc-950" />
               <span>{t.home.addExpense}</span>
@@ -275,7 +275,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
             <button
               type="button"
               onClick={() => onNavigate("incomes")}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 py-3 px-5 rounded-2xl bg-white/10 hover:bg-white/15 text-white border border-white/15 text-xs font-bold backdrop-blur-md transition-all active:scale-[0.98] cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 py-3 px-2 sm:px-5 rounded-2xl bg-white/10 hover:bg-white/15 text-white border border-white/15 text-xs font-bold backdrop-blur-md transition-all active:scale-[0.98] cursor-pointer"
             >
               <ArrowUpRight className="w-4 h-4 text-green-400" />
               <span>{t.home.addIncome}</span>
@@ -458,7 +458,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
       </motion.div>
 
       {/* 3. Grid de Métricas Clave (Ingresos, Gastos, Ahorro Neto, Cuentas) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="stat-list grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Métrica 1: Ingresos del Ciclo */}
         <motion.div
           whileHover={{ y: -2 }}
@@ -478,7 +478,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
             <span>
               {incomeTransactions.length} {t.home.activeSources}
             </span>
-            <span className="text-zinc-500 font-medium">este ciclo</span>
+            <span className="hidden sm:inline text-zinc-500 font-medium">este ciclo</span>
           </div>
         </motion.div>
 
@@ -501,7 +501,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
             <span>
               {expenseTransactions.length} {t.expenses.transactionsRegistered}
             </span>
-            <span className="text-zinc-500 font-medium">este ciclo</span>
+            <span className="hidden sm:inline text-zinc-500 font-medium">este ciclo</span>
           </div>
         </motion.div>
 
@@ -524,7 +524,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
             {language === "en" ? "Sent to savings accounts this cycle" : "Enviado a tus cuentas de ahorro este ciclo"}
             {savings.withdrawn > 0 && ` · ${language === "en" ? "withdrawn" : "retirado"} ${formatMoney(savings.withdrawn, mainCurrency)}`}
           </div>
-          <div className="text-[11px] text-zinc-400 flex items-center justify-between">
+          <div className="text-[11px] text-zinc-400 hidden sm:flex items-center justify-between">
             <span>{t.home.savingsRate}:</span>
             <span className="font-semibold text-green-600 bg-green-50 px-2 py-0.5 rounded-full border border-green-100">
               {savingsRate}%
@@ -563,7 +563,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
       {/* 4 & 5. Feed de Movimientos Recientes & Widget de Cuentas */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Columna Izquierda (2/3): Feed de Movimientos Recientes */}
-        <div className="lg:col-span-2 bg-white rounded-3xl border border-zinc-200/80 p-6 shadow-xs space-y-4">
+        <div className="lg:col-span-2 bg-white rounded-3xl border border-zinc-200/80 p-4 sm:p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between pb-1">
             <div>
               <h2 className="text-base font-bold text-zinc-950">
@@ -580,14 +580,14 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
             </button>
           </div>
 
-          <div className="divide-y divide-zinc-100">
+          <div className="ios-list">
             {transactions.slice(0, 6).map((item) => (
               <div
                 key={item.id}
                 onClick={() => onNavigate(item.type === "income" ? "incomes" : "expenses")}
-                className="py-3 px-3 -mx-3 flex items-center justify-between hover:bg-zinc-50/80 rounded-2xl transition-colors cursor-pointer group"
+                className="py-3.5 px-3 -mx-3 flex items-center justify-between hover:bg-zinc-50/80 rounded-2xl transition-colors cursor-pointer group"
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div
                     className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
                       item.type === "income"
@@ -602,22 +602,19 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-zinc-900 group-hover:text-zinc-950 truncate">
+                    <div className="text-sm font-semibold text-zinc-950 truncate">
                       {item.description}
                     </div>
-                    <div className="text-[11px] text-zinc-400 flex items-center gap-1.5 mt-0.5">
-                      <span className="px-2 py-0.5 rounded-md bg-zinc-100/90 text-zinc-600 font-medium">
-                        {item.category}
-                      </span>
-                      <span>•</span>
-                      <span className="truncate">{item.account}</span>
+                    <div className="text-[13px] text-zinc-500 truncate">
+                      {item.category}
+                      <span className="hidden sm:inline"> · {item.account}</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="text-right shrink-0 pl-3">
                   <div
-                    className={`text-xs sm:text-sm font-bold tracking-tight ${
+                    className={`text-sm font-semibold ${
                       item.type === "income" ? "text-green-600" : "text-zinc-950"
                     }`}
                   >
@@ -658,7 +655,7 @@ export default function DashboardHome({ onNavigate }: DashboardHomeProps) {
 
         {/* Columna Derecha (1/3): Widget de Cuentas y Liquidez */}
         <div className="space-y-6">
-          <div className="bg-white rounded-3xl border border-zinc-200/80 p-6 shadow-xs space-y-4">
+          <div className="bg-white rounded-3xl border border-zinc-200/80 p-4 sm:p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between pb-1">
               <div>
                 <h2 className="text-base font-bold text-zinc-950">{t.home.myAccounts}</h2>

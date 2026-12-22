@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Wallet, HeartPulse, Coffee, Repeat, Target, Plus, Trash2, Pause, Play, X, Calendar } from "lucide-react";
+import { Wallet, HeartPulse, Coffee, Repeat, Target, Plus, Trash2, Pause, Play, X } from "lucide-react";
+import ScreenHeader from "@/components/ui/ScreenHeader";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import { formatDay } from "@/lib/dates";
 import {
   fetchInsightsApi,
   fetchRecurringApi,
@@ -172,43 +175,24 @@ export default function PlanningView() {
 
   return (
     <div className="space-y-6">
-      <div className={`${card} sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-950">{tr("Plan y metas", "Plan & Goals")}</h1>
-          <p className="text-xs text-zinc-500 mt-1">
-            {tr(
-              "Cuánto puedes gastar hoy, tus gastos fijos, suscripciones y metas de ahorro.",
-              "How much you can spend today, your fixed costs, subscriptions and savings goals."
-            )}
-          </p>
-        </div>
-        <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-zinc-100 border border-zinc-200/70 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setActiveSubTab("overview")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-              activeSubTab === "overview"
-                ? "bg-white text-zinc-950 shadow-2xs"
-                : "text-zinc-500 hover:text-zinc-900"
-            }`}
-          >
-            <Target className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{tr("Resumen", "Overview")}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSubTab("calendar")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-              activeSubTab === "calendar"
-                ? "bg-white text-zinc-950 shadow-2xs"
-                : "text-zinc-500 hover:text-zinc-900"
-            }`}
-          >
-            <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{tr("Calendario", "Calendar")}</span>
-          </button>
-        </div>
-      </div>
+      <ScreenHeader
+        title={tr("Plan y metas", "Plan & Goals")}
+        subtitle={tr(
+          "Cuánto puedes gastar hoy, tus gastos fijos, suscripciones y metas de ahorro.",
+          "How much you can spend today, your fixed costs, subscriptions and savings goals."
+        )}
+      >
+        <SegmentedControl
+          label={tr("Vista", "View")}
+          className="w-full sm:w-64"
+          value={activeSubTab}
+          onChange={setActiveSubTab}
+          segments={[
+            { value: "overview", label: tr("Resumen", "Overview") },
+            { value: "calendar", label: tr("Calendario", "Calendar") },
+          ]}
+        />
+      </ScreenHeader>
 
       {activeSubTab === "calendar" ? (
         <PaymentCalendar currency={currency} />
@@ -349,15 +333,15 @@ export default function PlanningView() {
         ) : (
           <ul className="divide-y divide-zinc-100">
             {recurring.map((r) => (
-              <li key={r.id} className={`flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs ${r.isActive ? "" : "opacity-50"}`}>
-                <div>
+              <li key={r.id} className={`flex items-center justify-between gap-3 py-2.5 text-xs ${r.isActive ? "" : "opacity-50"}`}>
+                <div className="min-w-0">
                   <div className="font-semibold text-zinc-900">{r.description}</div>
                   <div className="text-[11px] text-zinc-400">
-                    {FREQUENCIES.find((f) => f.id === r.frequency)?.[en ? "en" : "es"]} · {tr("próximo", "next")} {r.nextDate}
+                    {FREQUENCIES.find((f) => f.id === r.frequency)?.[en ? "en" : "es"]} · {tr("próximo", "next")} {formatDay(r.nextDate, en ? "en" : "es")}
                     {r.account ? ` · ${r.account}` : ""}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                   <span className={`font-semibold ${r.kind === "income" ? "text-green-700" : "text-zinc-900"}`}>
                     {r.kind === "income" ? "+" : "-"}{money(r.amount)}
                   </span>
@@ -411,7 +395,7 @@ export default function PlanningView() {
                       <div className="text-sm font-semibold text-zinc-950">{g.name}</div>
                       <div className="text-[11px] text-zinc-400">
                         {money(g.savedAmount)} / {money(g.targetAmount)}
-                        {g.targetDate ? ` · ${tr("para el", "by")} ${g.targetDate}` : ""}
+                        {g.targetDate ? ` · ${tr("para el", "by")} ${formatDay(g.targetDate, en ? "en" : "es")}` : ""}
                       </div>
                     </div>
                     <button type="button" className="p-1.5 rounded-lg hover:bg-red-50 text-red-600 cursor-pointer" onClick={() => run(() => deleteGoalApi(g.id))} aria-label={tr(`Eliminar meta ${g.name}`, `Delete goal ${g.name}`)} disabled={busy}>

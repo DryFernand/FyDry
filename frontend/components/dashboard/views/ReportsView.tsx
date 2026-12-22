@@ -3,16 +3,16 @@
 import { useState, useEffect } from "react";
 import {
   Printer,
-  FileText,
-  Calendar,
-  Layers,
-  ChevronLeft,
-  ChevronRight,
   Sheet,
   Filter,
   TrendingUp,
   Receipt,
 } from "lucide-react";
+import ScreenHeader from "@/components/ui/ScreenHeader";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import MonthNav from "@/components/ui/MonthNav";
+import { FilterSelect } from "@/components/ui/ListFilters";
+import { formatDay } from "@/lib/dates";
 import { AccountItem, TransactionItem, DebtItem, MovementItem } from "../types";
 import { useLanguage } from "@/context/LanguageContext";
 import {
@@ -373,127 +373,46 @@ export default function ReportsView() {
         }
       `}</style>
 
-      {/* Header bar en interfaz web (Oculto en PDF) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-3xl border border-zinc-200/80 shadow-xs print:hidden">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-100 text-zinc-800 text-[11px] font-semibold mb-2">
-            <FileText className="w-3.5 h-3.5 text-zinc-700" />
-            <span>{t.reports.audited}</span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
-            {t.reports.title}
-          </h1>
-          <p className="text-xs text-zinc-500 mt-1">
-            {t.reports.subtitle}
-          </p>
+      {/* Cabecera y controles (ocultos en el PDF) */}
+      <ScreenHeader
+        title={t.reports.title}
+        subtitle={t.reports.subtitle}
+        actions={[
+          { label: language === "es" ? "Exportar CSV / Excel" : "Export CSV / Excel", icon: Sheet, onClick: handleExportCSV },
+          { label: t.reports.exportPdf, icon: Printer, onClick: handleExportPDF, primary: true, disabled: isExporting },
+        ]}
+      >
+        <SegmentedControl
+          label="Período"
+          className="w-full sm:w-64"
+          value={reportScope}
+          onChange={setReportScope}
+          segments={[
+            { value: "current_cycle", label: language === "es" ? "Por ciclo" : "By cycle" },
+            { value: "all_time", label: language === "es" ? "Historial completo" : "Full history" },
+          ]}
+        />
+        {reportScope === "current_cycle" && (
+          <MonthNav
+            label={cycleLabel}
+            isCurrent={isCurrentCycle}
+            onPrev={handlePrevMonth}
+            onNext={handleNextMonth}
+            onToday={handleCurrentMonth}
+          />
+        )}
+        <div className="w-full sm:w-auto">
+          <FilterSelect label={lang === "es" ? "Filtrar por cuenta" : "Filter by account"} icon={Filter} value={accountFilter} onChange={setAccountFilter}>
+            <option value="all">{lang === "es" ? "Todas las cuentas" : "All accounts"}</option>
+            {accountNames.map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+          </FilterSelect>
         </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Selector de Alcance del Reporte: Ciclo Seleccionado vs Historial Completo */}
-          <div className="flex items-center bg-zinc-100/90 rounded-2xl p-1 border border-zinc-200/60 shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setReportScope("current_cycle")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                reportScope === "current_cycle"
-                  ? "bg-white text-zinc-950 shadow-2xs"
-                  : "text-zinc-500 hover:text-zinc-900"
-              }`}
-            >
-              <Calendar className="w-3.5 h-3.5 text-zinc-950" />
-              <span>
-                {language === "es"
-                  ? `Ciclo Seleccionado (${cycleLabel})`
-                  : `Selected Cycle (${cycleLabel})`}
-              </span>
-            </button>
-
-            {reportScope === "current_cycle" && (
-              <div className="flex items-center gap-0.5 px-1 border-l border-zinc-200/80 ml-0.5">
-                <button
-                  type="button"
-                  onClick={handlePrevMonth}
-                  title={language === "es" ? "Mes anterior" : "Previous month"}
-                  aria-label="Previous month"
-                  className="p-1 rounded-lg text-zinc-600 hover:text-zinc-950 hover:bg-zinc-200/70 transition-all cursor-pointer"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCurrentMonth}
-                  title={language === "es" ? "Volver al ciclo actual" : "Current cycle"}
-                  className={`px-1.5 py-0.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
-                    isCurrentCycle
-                      ? "text-zinc-950 font-bold bg-white/80"
-                      : "text-zinc-500 hover:text-zinc-950 hover:bg-zinc-200/70"
-                  }`}
-                >
-                  {language === "es" ? "Actual" : "Current"}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNextMonth}
-                  title={language === "es" ? "Mes siguiente" : "Next month"}
-                  aria-label="Next month"
-                  className="p-1 rounded-lg text-zinc-600 hover:text-zinc-950 hover:bg-zinc-200/70 transition-all cursor-pointer"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setReportScope("all_time")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                reportScope === "all_time"
-                  ? "bg-white text-zinc-950 shadow-2xs"
-                  : "text-zinc-500 hover:text-zinc-900"
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5 text-zinc-700" />
-              <span>{language === "es" ? "Historial Completo" : "Full History"}</span>
-            </button>
-          </div>
-
-          <label className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-white text-xs text-zinc-700 shadow-2xs">
-            <Filter className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
-            <span className="sr-only">{lang === "es" ? "Filtrar por cuenta" : "Filter by account"}</span>
-            <select
-              value={accountFilter}
-              onChange={(e) => setAccountFilter(e.target.value)}
-              className="bg-transparent font-semibold text-zinc-900 focus:outline-none cursor-pointer max-w-[160px]"
-            >
-              <option value="all">{lang === "es" ? "Todas las cuentas" : "All accounts"}</option>
-              {accountNames.map((name) => (
-                <option key={name} value={name}>{name}</option>
-              ))}
-            </select>
-          </label>
-
-          <button
-            type="button"
-            onClick={handleExportPDF}
-            disabled={isExporting}
-            className="flex items-center gap-2 py-2 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50"
-          >
-            <Printer className="w-4 h-4" />
-            <span>{t.reports.exportPdf}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            className="flex items-center gap-2 py-2 px-4 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-900 text-xs font-semibold shadow-xs transition-all cursor-pointer"
-          >
-            <Sheet className="w-4 h-4" />
-            <span>{language === "es" ? "Exportar CSV / Excel" : "Export CSV / Excel"}</span>
-          </button>
-        </div>
-      </div>
+      </ScreenHeader>
 
       {/* Main Printable Document Sheet */}
-      <div className="bg-white p-6 sm:p-10 rounded-3xl border border-zinc-200/80 shadow-xs space-y-8 print:border-none print:shadow-none print:p-0 print:space-y-6 print:w-full">
+      <div className="bg-white p-4 sm:p-10 rounded-3xl border border-zinc-200/80 shadow-xs space-y-8 print:border-none print:shadow-none print:p-0 print:space-y-6 print:w-full">
         {/* Document Formal Header */}
         <div className="report-section avoid-break flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b-2 border-zinc-900">
           <div className="space-y-1">
@@ -531,13 +450,13 @@ export default function ReportsView() {
         {/* SECTION 1: Resumen Ejecutivo de Flujo de Caja */}
         <div className="report-section avoid-break space-y-3">
           <div className="border-b border-zinc-100 pb-2">
-            <h2 className="text-sm font-bold text-zinc-950 uppercase tracking-wide">
+            <h2 className="text-sm font-bold text-zinc-950 sm:uppercase sm:tracking-wide print:uppercase">
               {t.reports.section1Title}
             </h2>
             <p className="text-xs text-zinc-500">{t.reports.section1Desc}</p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 print:grid-cols-3 gap-3">
+          <div className="stat-list grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 print:grid-cols-3 gap-3">
             <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80 space-y-1">
               <span className="text-[11px] font-semibold text-zinc-500">{t.reports.totalIncomes}</span>
               <div className="text-lg font-bold text-zinc-950">
@@ -571,8 +490,8 @@ export default function ReportsView() {
               </div>
               <div className="text-[11px] text-zinc-500 font-semibold">
                 {netFlow >= 0
-                  ? (language === "es" ? "Superávit Positivo" : "Positive Surplus")
-                  : (language === "es" ? "Déficit Operativo" : "Operating Deficit")}
+                  ? (language === "es" ? "Superávit" : "Positive Surplus")
+                  : (language === "es" ? "Déficit" : "Operating Deficit")}
               </div>
             </div>
 
@@ -586,7 +505,7 @@ export default function ReportsView() {
 
             <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80 space-y-1">
               <span className="text-[11px] font-semibold text-zinc-500">
-                {language === "es" ? "Patrimonio Neto" : "Net Worth"}
+                {language === "es" ? "Patrimonio neto" : "Net Worth"}
               </span>
               <div className="text-lg font-bold text-zinc-950">
                 {money(netWorth)}
@@ -598,13 +517,13 @@ export default function ReportsView() {
 
             <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80 space-y-1">
               <span className="text-[11px] font-semibold text-zinc-500">
-                {language === "es" ? "Carga Financiera (DTI)" : "Debt Burden (DTI)"}
+                {language === "es" ? "Carga de deudas" : "Debt Burden (DTI)"}
               </span>
               <div className="text-lg font-bold text-zinc-950">
                 {dtiRatio}%
               </div>
               <div className="text-[11px] text-zinc-500 font-medium">
-                {language === "es" ? "Cuotas de Deuda / Ingreso" : "Debt Payments / Income"}
+                {language === "es" ? "Cuotas ÷ ingresos" : "Debt Payments / Income"}
               </div>
             </div>
           </div>
@@ -615,7 +534,7 @@ export default function ReportsView() {
           <div className="border-b border-zinc-100 pb-2 flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-zinc-500" aria-hidden="true" />
             <div>
-              <h2 className="text-sm font-bold text-zinc-950 uppercase tracking-wide">
+              <h2 className="text-sm font-bold text-zinc-950 sm:uppercase sm:tracking-wide print:uppercase">
                 {lang === "es" ? "Tendencia de ingresos y gastos" : "Income & expense trend"}
               </h2>
               <p className="text-xs text-zinc-500">
@@ -629,14 +548,14 @@ export default function ReportsView() {
         {/* SECTION 2: Posición de Liquidez y Custodia Bancaria */}
         <div className="report-section avoid-break space-y-3">
           <div className="border-b border-zinc-100 pb-2">
-            <h2 className="text-sm font-bold text-zinc-950 uppercase tracking-wide">
+            <h2 className="text-sm font-bold text-zinc-950 sm:uppercase sm:tracking-wide print:uppercase">
               {t.reports.section2Title}
             </h2>
             <p className="text-xs text-zinc-500">{t.reports.section2Desc}</p>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
+            <table className="table-stack w-full text-xs text-left border-collapse">
               <thead>
                 <tr className="border-b border-zinc-200 bg-zinc-50 text-zinc-700">
                   <th className="py-2.5 px-3 font-semibold">{t.reports.accountCol}</th>
@@ -649,13 +568,13 @@ export default function ReportsView() {
                 {accounts.map((acc) => (
                   <tr key={acc.id}>
                     <td className="py-2.5 px-3 font-bold text-zinc-900">{acc.name}</td>
-                    <td className="py-2.5 px-3 text-zinc-600 text-[11px] font-medium">
+                    <td data-label={t.reports.typeCol} className="py-2.5 px-3 text-zinc-600 text-[11px] font-medium">
                       {ACCOUNT_TYPE_LABELS[acc.type]?.[lang] || acc.type}
                     </td>
-                    <td className="py-2.5 px-3 text-zinc-500 font-mono text-[11px]">
+                    <td data-label={t.reports.accountNumCol} className="py-2.5 px-3 text-zinc-500 font-mono text-[11px]">
                       {acc.accountNumber || "—"}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-bold text-zinc-900">
+                    <td data-label={t.reports.balanceCol} className="py-2.5 px-3 text-right font-bold text-zinc-900">
                       {isLiability(acc) ? "−" : ""}{formatMoney(acc.balance, acc.currency)}
                     </td>
                   </tr>
@@ -688,7 +607,7 @@ export default function ReportsView() {
         {/* SECTION 3: Desglose Estructural de Gastos */}
         <div className="report-section avoid-break space-y-3">
           <div className="border-b border-zinc-100 pb-2">
-            <h2 className="text-sm font-bold text-zinc-950 uppercase tracking-wide">
+            <h2 className="text-sm font-bold text-zinc-950 sm:uppercase sm:tracking-wide print:uppercase">
               {t.reports.section3Title}
             </h2>
             <p className="text-xs text-zinc-500">{t.reports.section3Desc}</p>
@@ -720,7 +639,7 @@ export default function ReportsView() {
                         <span className="w-5 h-5 rounded-full bg-zinc-100 text-[11px] font-bold text-zinc-600 flex items-center justify-center shrink-0">{i + 1}</span>
                         <span className="min-w-0">
                           <span className="block font-semibold text-zinc-900 truncate">{e.description}</span>
-                          <span className="block text-[11px] text-zinc-400 truncate">{e.date} · {e.category}</span>
+                          <span className="block text-[11px] text-zinc-400 truncate">{formatDay(e.date, lang)} · {e.category}</span>
                         </span>
                       </span>
                       <span className="font-bold text-zinc-900 tabular-nums whitespace-nowrap">{money(e.amount)}</span>
@@ -735,14 +654,14 @@ export default function ReportsView() {
         {/* SECTION 4: Estructura de Pasivos y Deudas */}
         <div className="report-section avoid-break space-y-3">
           <div className="border-b border-zinc-100 pb-2">
-            <h2 className="text-sm font-bold text-zinc-950 uppercase tracking-wide">
+            <h2 className="text-sm font-bold text-zinc-950 sm:uppercase sm:tracking-wide print:uppercase">
               {t.reports.section4Title}
             </h2>
             <p className="text-xs text-zinc-500">{t.reports.section4Desc}</p>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
+            <table className="table-stack w-full text-xs text-left border-collapse">
               <thead>
                 <tr className="border-b border-zinc-200 bg-zinc-50 text-zinc-700">
                   <th className="py-2.5 px-3 font-semibold">{t.reports.creditorCol}</th>
@@ -759,16 +678,16 @@ export default function ReportsView() {
                   return (
                     <tr key={d.id}>
                       <td className="py-2.5 px-3 font-bold text-zinc-900">{d.creditor}</td>
-                      <td className="py-2.5 px-3 text-right font-medium text-zinc-600">
+                      <td data-label={t.reports.originalCol} className="py-2.5 px-3 text-right font-medium text-zinc-600">
                         {money(d.totalAmount)}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-bold text-zinc-950">
+                      <td data-label={t.reports.remainingCol} className="py-2.5 px-3 text-right font-bold text-zinc-950">
                         {money(d.remainingAmount)}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-semibold text-zinc-800">
+                      <td data-label={t.reports.quotaCol} className="py-2.5 px-3 text-right font-semibold text-zinc-800">
                         {money(d.monthlyPayment)}{lang === "es" ? "/mes" : "/mo"}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-bold text-zinc-950">{percent}%</td>
+                      <td data-label={t.reports.progressCol} className="py-2.5 px-3 text-right font-bold text-zinc-950">{percent}%</td>
                     </tr>
                   );
                 })}
@@ -787,7 +706,7 @@ export default function ReportsView() {
         {/* SECTION 5: Diagnóstico y Recomendaciones FyDry */}
         <div className="report-section avoid-break space-y-4 pt-2">
           <div className="border-b border-zinc-100 pb-2">
-            <h2 className="text-sm font-bold text-zinc-950 uppercase tracking-wide">
+            <h2 className="text-sm font-bold text-zinc-950 sm:uppercase sm:tracking-wide print:uppercase">
               {t.reports.section5Title}
             </h2>
           </div>

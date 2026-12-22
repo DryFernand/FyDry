@@ -78,7 +78,7 @@ export const translations = {
       subscriptions: "Suscripciones",
     },
     accounts: {
-      title: "Mis cuentas & liquidez",
+      title: "Cuentas",
       subtitle: "Gestiona tus cuentas bancarias, tarjetas, billeteras digitales y efectivo.",
       addAccount: "Añadir cuenta",
       bankBalance: "Saldo en bancos",
@@ -100,10 +100,10 @@ export const translations = {
       saveAccount: "Guardar cuenta",
     },
     expenses: {
-      title: "Control de gastos",
+      title: "Gastos",
       subtitle: "Categoriza tus salidas de dinero y detecta fugas de capital en tiempo real.",
       addExpense: "Registrar gasto",
-      totalSpentMonth: "Total Gastado",
+      totalSpentMonth: "Total gastado",
       transactionsRegistered: "transacciones registradas",
       fixedExpenses: "Gastos fijos necesarios",
       fixedSubtitle: "Vivienda, luz, seguros (54%)",
@@ -119,7 +119,7 @@ export const translations = {
       saveExpense: "Guardar gasto",
     },
     incomes: {
-      title: "Flujo de ingresos",
+      title: "Ingresos",
       subtitle: "Monitorea tus fuentes de entrada, periodicidad y diversificación salarial.",
       addIncome: "Registrar ingreso",
       totalIncomesMonth: "Ingresos totales",
@@ -138,7 +138,7 @@ export const translations = {
       saveIncome: "Guardar ingreso",
     },
     budget: {
-      title: "Presupuesto mensual",
+      title: "Presupuesto",
       subtitle: "Define límites por categoría para gastar sin culpa y asegurar tu ahorro.",
       adjustLimit: "Ajustar límite",
       globalConsumption: "Consumo global de presupuesto",
@@ -156,7 +156,7 @@ export const translations = {
       saveLimit: "Guardar límite",
     },
     debts: {
-      title: "Control de deudas & pasivos",
+      title: "Deudas",
       subtitle: "Visualiza tu saldo pendiente, cuotas mensuales y acelera tu libertad financiera.",
       addDebt: "Añadir deuda",
       totalPendingDebt: "Deuda total pendiente",
@@ -178,7 +178,7 @@ export const translations = {
       saveDebt: "Guardar deuda",
     },
     reports: {
-      title: "Informe Financiero Ejecutivo",
+      title: "Reporte",
       subtitle: "Auditoría consolidada de flujo de caja, liquidez, presupuestos y patrimonio.",
       exportPdf: "Exportar a PDF",
       periodLabel: "Período contable:",

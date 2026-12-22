@@ -523,7 +523,8 @@ export default function QuickTransactionModal({
                       onChange={(e) => setAmount(e.target.value)}
                       placeholder="0.00"
                       className="w-full pl-11 pr-3 py-2 rounded-xl border border-zinc-200 bg-white text-zinc-950 font-bold text-sm placeholder:text-zinc-300 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors shadow-2xs"
-                      autoFocus
+                      // Solo con ratón: en pantallas táctiles abriría el teclado y taparía el formulario
+                      autoFocus={window.matchMedia("(hover: hover) and (pointer: fine)").matches}
                     />
                   </div>
                 </div>

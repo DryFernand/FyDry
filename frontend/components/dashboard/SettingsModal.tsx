@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import Switch from "@/components/ui/Switch";
 import { motion } from "motion/react";
 import {
+  ChevronLeft,
+  ChevronRight,
   X,
   User,
   Shield,
@@ -100,6 +102,8 @@ export default function SettingsModal({
 }: SettingsModalProps) {
   const { language, setLanguage, t } = useLanguage();
   const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
+  // Teléfono: primero la lista con todas las secciones; al tocar una se entra en ella
+  const [sectionOpen, setSectionOpen] = useState(false);
 
   // Profile State
   const [name, setName] = useState(userName);
@@ -182,7 +186,11 @@ export default function SettingsModal({
   }, [isOpen, setLanguage]);
 
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
-  useEscapeKey(isOpen, onClose);
+  const handleClose = () => {
+    setSectionOpen(false);
+    onClose();
+  };
+  useEscapeKey(isOpen, handleClose);
 
   if (!isOpen) return null;
 
@@ -555,8 +563,14 @@ export default function SettingsModal({
         className="sheet-panel w-full max-w-3xl bg-white rounded-3xl border border-zinc-200 shadow-2xl overflow-hidden flex flex-col md:flex-row max-h-[90vh]"
       >
         {/* Sidebar Tabs */}
-        <div className="w-full md:w-60 bg-zinc-50 border-b md:border-b-0 md:border-r border-zinc-200/80 p-2.5 md:p-4 shrink-0 flex flex-col justify-between">
+        <div className={`w-full md:w-60 md:bg-zinc-50 md:border-r border-zinc-200/80 px-5 pt-5 pb-3 md:p-4 min-h-0 md:shrink-0 overflow-y-auto md:flex flex-col justify-between ${sectionOpen ? "hidden" : "flex"}`}>
           <div className="space-y-0 md:space-y-4">
+            <div className="md:hidden flex items-center justify-between pb-2">
+              <h2 className="text-xl font-bold text-zinc-950">{t.settings.title}</h2>
+              <button type="button" onClick={handleClose} aria-label="Cerrar" className="w-11 h-11 -mr-2 flex items-center justify-center text-zinc-400 cursor-pointer">
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
             <div className="hidden md:flex items-center gap-2 px-2 pt-1">
               <div className="w-7 h-7 rounded-lg bg-emerald-700 text-white flex items-center justify-center font-bold text-xs">
                 FD
@@ -564,7 +578,7 @@ export default function SettingsModal({
               <span className="font-bold text-sm text-zinc-950">{t.settings.title}</span>
             </div>
 
-            <nav className="overflow-x-auto scrollbar-none flex flex-row md:flex-col gap-1.5 pb-1 md:pb-0">
+            <nav className="ios-list settings-nav flex flex-col md:gap-1.5">
               {tabs.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -573,31 +587,37 @@ export default function SettingsModal({
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setActiveTab(tab.id as SettingsTab)}
-                    className={`w-auto md:w-full shrink-0 md:shrink whitespace-nowrap md:whitespace-normal flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    onClick={() => {
+                      setActiveTab(tab.id as SettingsTab);
+                      setSectionOpen(true);
+                    }}
+                    className={`w-full text-left flex items-center gap-3 md:gap-2.5 min-h-12 md:min-h-0 md:px-3 md:py-2 md:rounded-xl text-base md:text-xs font-medium md:font-semibold transition-all cursor-pointer ${
                       isActive
                         ? isDanger
-                          ? "bg-rose-50 text-rose-700 border border-rose-200/80 font-bold shadow-2xs"
-                          : "bg-emerald-700 text-white"
+                          ? "text-rose-600 md:bg-rose-50 md:border md:border-rose-200/80"
+                          : "text-zinc-900 settings-tab-active"
                         : isDanger
                         ? "text-rose-600 hover:bg-rose-50"
-                        : "text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100"
+                        : "text-zinc-900 md:text-zinc-600 hover:text-zinc-950 md:hover:bg-zinc-100"
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{tab.label}</span>
+                    <span className="w-9 h-9 md:w-4 md:h-4 rounded-[10px] bg-zinc-100 md:bg-transparent flex items-center justify-center shrink-0">
+                      <Icon className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <span className="flex-1">{tab.label}</span>
+                    <ChevronRight className="md:hidden w-4 h-4 text-zinc-300 shrink-0" aria-hidden="true" />
                   </button>
                 );
               })}
             </nav>
           </div>
 
-          {/* En el teléfono es la única salida: el menú de arriba se reemplazó por el carrusel inferior */}
+          {/* En el teléfono es la única salida */}
           {onLogout && (
             <button
               type="button"
               onClick={onLogout}
-              className="md:hidden flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+              className="md:hidden mt-3 shrink-0 h-12 rounded-xl bg-zinc-100 flex items-center justify-center gap-2 text-base font-medium text-rose-600 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span>{t.nav.logout}</span>
@@ -610,17 +630,28 @@ export default function SettingsModal({
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 p-6 overflow-y-auto flex flex-col justify-between">
+        <div className={`flex-1 p-5 md:p-6 overflow-y-auto md:flex flex-col justify-between ${sectionOpen ? "flex" : "hidden"}`}>
           <div>
             {/* Header with Close */}
             <div className="flex items-center justify-between pb-4 mb-4 border-b border-zinc-100">
-              <h3 className="text-base font-bold text-zinc-950">
-                {tabs.find((t) => t.id === activeTab)?.label}
-              </h3>
+              <div className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setSectionOpen(false)}
+                  className="md:hidden -ml-1.5 h-11 pr-3 flex items-center gap-0.5 text-sm font-medium text-emerald-700 cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+                  <span>{t.settings.title}</span>
+                </button>
+                <h3 className="text-xl md:text-base font-bold text-zinc-950">
+                  {tabs.find((t) => t.id === activeTab)?.label}
+                </h3>
+              </div>
               <button
                 type="button"
-                onClick={onClose}
-                className="p-1 rounded-lg text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                onClick={handleClose}
+                aria-label="Cerrar"
+                className="w-11 h-11 -mr-2 self-start flex items-center justify-center text-zinc-400 hover:text-zinc-700 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1539,7 +1570,7 @@ export default function SettingsModal({
           <div className="pt-4 mt-6 border-t border-zinc-100 flex justify-end">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="py-2 px-4 rounded-xl border border-zinc-200 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 cursor-pointer"
             >
               {t.settings.close}

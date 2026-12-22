@@ -9,13 +9,7 @@ import {
   PieChart,
   Trash2,
   Edit3,
-  ChevronLeft,
-  ChevronRight,
-  Calendar,
-  RotateCcw,
-  CalendarDays,
   Clock,
-  Layers,
   Home,
   ShoppingCart,
   Utensils,
@@ -44,6 +38,9 @@ import {
   PiggyBank,
   LucideIcon,
 } from "lucide-react";
+import ScreenHeader from "@/components/ui/ScreenHeader";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import MonthNav from "@/components/ui/MonthNav";
 import { BudgetItem, TransactionItem, AccountItem, MovementItem } from "../types";
 import { sameCategory } from "@/lib/categories";
 import { useCategories } from "@/lib/useCategories";
@@ -653,201 +650,76 @@ export default function BudgetView() {
 
   return (
     <div className="space-y-6">
-      {/* Header with Month Navigator & Period Selector */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-3xl border border-zinc-200/80 shadow-xs">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
-              {t.budget.title}
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-zinc-100 text-zinc-700 border border-zinc-200/60 uppercase">
-              {periodView === "monthly" ? "Mensual" : periodView === "biweekly" ? "Quincenal" : "Semanal"}
-            </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
-              <RotateCcw className="w-3 h-3 text-emerald-600" />
-              <span>Reinicia el día {budgetResetDay}</span>
-            </span>
-          </div>
-          <p className="text-xs text-zinc-500 mt-1">
-            {getPeriodSubLabel()} · {periodView === "monthly" ? "Límites del ciclo" : periodView === "biweekly" ? "Límites quincenales" : "Límites semanales"}
-          </p>
-        </div>
-
-        {/* Controls: Period Tabs + Month Selector + New Button */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Selector de 3 Vistas: Mensual, Quincenal, Semanal */}
-          <div className="flex items-center bg-zinc-100/90 rounded-2xl p-1 border border-zinc-200/60 shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setPeriodView("monthly")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                periodView === "monthly"
-                  ? "bg-white text-zinc-950 shadow-2xs"
-                  : "text-zinc-500 hover:text-zinc-900"
-              }`}
-            >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Mensual</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setPeriodView("biweekly")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                periodView === "biweekly"
-                  ? "bg-white text-zinc-950 shadow-2xs"
-                  : "text-zinc-500 hover:text-zinc-900"
-              }`}
-            >
-              <CalendarDays className="w-3.5 h-3.5" />
-              <span>Quincenal</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setPeriodView("weekly")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                periodView === "weekly"
-                  ? "bg-white text-zinc-950 shadow-2xs"
-                  : "text-zinc-500 hover:text-zinc-900"
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>Semanal</span>
-            </button>
-          </div>
-
-          {/* Navegador de Meses */}
-          <div className="flex items-center bg-zinc-100/90 rounded-2xl p-1 border border-zinc-200/60 shadow-2xs">
-            <button
-              type="button"
-              onClick={handlePrevMonth}
-              className="p-1.5 rounded-xl hover:bg-white hover:text-zinc-950 text-zinc-600 transition-all cursor-pointer shadow-2xs"
-              title="Mes anterior"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-
-            <div className="flex items-center gap-1.5 px-3 py-1 text-xs font-bold text-zinc-900 min-w-[125px] justify-center">
-              <span>{monthLabel}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleNextMonth}
-              className="p-1.5 rounded-xl hover:bg-white hover:text-zinc-950 text-zinc-600 transition-all cursor-pointer shadow-2xs"
-              title="Mes siguiente"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Botón Mes / Ciclo Actual */}
-          {!isCurrentCycle() && (
-            <button
-              type="button"
-              onClick={handleCurrentMonth}
-              className="flex items-center gap-1 py-2 px-3 rounded-2xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-semibold transition-all cursor-pointer border border-zinc-200/60"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Ciclo actual</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setIsSuggestionOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200/80 transition-all font-semibold text-xs shadow-2xs cursor-pointer"
-          >
-            <Sparkles className="w-4 h-4 text-emerald-600" />
-            <span>{language === "es" ? "Sugerir 50/30/20" : "Suggest 50/30/20"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-700 text-white hover:bg-emerald-800 transition-all font-semibold text-xs shadow-xs cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{t.budget.adjustLimit || "Nuevo presupuesto"}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Sub-selector de Quincenas o Semanas */}
-      {periodView !== "monthly" && (
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-zinc-50 border border-zinc-200/80 p-3.5 rounded-2xl">
-          <div className="flex items-center gap-2 text-xs font-bold text-zinc-800">
-            <Layers className="w-4 h-4 text-zinc-600" />
-            <span>{periodView === "biweekly" ? "Seleccionar Quincena:" : "Seleccionar Semana:"}</span>
-          </div>
-
-          {periodView === "biweekly" && (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setSelectedFortnight(1)}
-                className={`py-1.5 px-3.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  selectedFortnight === 1
-                    ? "bg-emerald-700 text-white shadow-2xs"
-                    : "bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-950"
-                }`}
-              >
-                1ra Quincena (Días 1 - 15)
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedFortnight(2)}
-                className={`py-1.5 px-3.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  selectedFortnight === 2
-                    ? "bg-emerald-700 text-white shadow-2xs"
-                    : "bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-950"
-                }`}
-              >
-                2da Quincena (Días 16 - Fin)
-              </button>
-            </div>
-          )}
-
-          {periodView === "weekly" && (
-            <div className="flex flex-wrap items-center gap-2">
-              {(
-                [
-                  { id: 1, label: "Semana 1 (1-7)" },
-                  { id: 2, label: "Semana 2 (8-14)" },
-                  { id: 3, label: "Semana 3 (15-21)" },
-                  { id: 4, label: "Semana 4 (22+)" },
-                ] as const
-              ).map((w) => (
-                <button
-                  key={w.id}
-                  type="button"
-                  onClick={() => setSelectedWeek(w.id)}
-                  className={`py-1.5 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    selectedWeek === w.id
-                      ? "bg-emerald-700 text-white shadow-2xs"
-                      : "bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-950"
-                  }`}
-                >
-                  {w.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      <ScreenHeader
+        title={t.budget.title}
+        subtitle={`${getPeriodSubLabel()} · ${periodView === "monthly" ? "Límites del ciclo" : periodView === "biweekly" ? "Límites quincenales" : "Límites semanales"}`}
+        meta={
+          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-500 border border-zinc-200/60">
+            Reinicio día {budgetResetDay}
+          </span>
+        }
+        actions={[
+          { label: language === "es" ? "Sugerir 50/30/20" : "Suggest 50/30/20", icon: Sparkles, onClick: () => setIsSuggestionOpen(true) },
+          { label: t.budget.adjustLimit || "Nuevo presupuesto", icon: Plus, onClick: openCreateModal, primary: true },
+        ]}
+      >
+        <SegmentedControl
+          label="Período del presupuesto"
+          className="w-full sm:w-72"
+          value={periodView}
+          onChange={setPeriodView}
+          segments={[
+            { value: "monthly", label: "Mensual" },
+            { value: "biweekly", label: "Quincenal" },
+            { value: "weekly", label: "Semanal" },
+          ]}
+        />
+        <MonthNav
+          label={monthLabel}
+          isCurrent={isCurrentCycle()}
+          onPrev={handlePrevMonth}
+          onNext={handleNextMonth}
+          onToday={handleCurrentMonth}
+        />
+        {periodView === "biweekly" && (
+          <SegmentedControl
+            label="Quincena"
+            className="w-full sm:w-72"
+            value={String(selectedFortnight) as "1" | "2"}
+            onChange={(v) => setSelectedFortnight(Number(v) as 1 | 2)}
+            segments={[
+              { value: "1", label: "Días 1 al 15" },
+              { value: "2", label: "Día 16 al final" },
+            ]}
+          />
+        )}
+        {periodView === "weekly" && (
+          <SegmentedControl
+            label="Semana, por días del mes"
+            className="w-full sm:w-72"
+            value={String(selectedWeek) as "1" | "2" | "3" | "4"}
+            onChange={(v) => setSelectedWeek(Number(v) as 1 | 2 | 3 | 4)}
+            segments={[
+              { value: "1", label: "1–7" },
+              { value: "2", label: "8–14" },
+              { value: "3", label: "15–21" },
+              { value: "4", label: "22+" },
+            ]}
+          />
+        )}
+      </ScreenHeader>
 
       {/* Main Budget Summary */}
-      <div className="bg-white p-6 rounded-3xl border border-zinc-200/80 shadow-xs space-y-6">
+      <div className="bg-white p-5 sm:p-6 rounded-3xl border border-zinc-200/80 shadow-xs space-y-4 sm:space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
+              <span className="text-xs font-semibold text-zinc-500">
                 {periodView === "monthly"
-                  ? `Presupuesto Mensual (${monthLabel})`
+                  ? `Presupuesto mensual (${monthLabel})`
                   : periodView === "biweekly"
-                  ? `Presupuesto Quincenal · Q${selectedFortnight} (${monthLabel})`
-                  : `Presupuesto Semanal · S${selectedWeek} (${monthLabel})`}
+                  ? `Presupuesto quincenal · Q${selectedFortnight} (${monthLabel})`
+                  : `Presupuesto semanal · S${selectedWeek} (${monthLabel})`}
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-zinc-100 text-zinc-700 border border-zinc-200/60">
                 <Clock className="w-3 h-3 text-zinc-500" />
@@ -858,18 +730,18 @@ export default function BudgetView() {
                 </span>
               </span>
             </div>
-            <div className="flex items-baseline gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-baseline gap-x-2">
               <span className="text-3xl font-bold tracking-tight text-zinc-950">
                 {formatMoney(totalAllocated, budgetCurrency)}
               </span>
               <span className="text-xs text-zinc-500 font-medium">
-                / Gastado en el período: {formatMoney(totalSpent, budgetCurrency)}
+                Gastado: {formatMoney(totalSpent, budgetCurrency)}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-6">
-            <div className="text-right">
+          <div className="flex items-center justify-between sm:justify-end gap-6">
+            <div className="sm:text-right">
               <span className="text-xs font-semibold text-zinc-400 block">{t.budget.availableMargin || "Disponible"}</span>
               <span className="text-lg font-bold text-green-600">
                 {formatMoney(remainingBudget, budgetCurrency)}
@@ -919,7 +791,7 @@ export default function BudgetView() {
               / día
             </span>
           </div>
-          <span className="text-[11px] text-zinc-400">
+          <span className="hidden sm:inline text-[11px] text-zinc-400">
             {daysRemaining > 0
               ? `${daysRemaining} ${daysRemaining === 1 ? "día restante" : "días restantes"} en este ciclo`
               : "Ciclo concluido"}
@@ -930,49 +802,22 @@ export default function BudgetView() {
       {/* Category Filters Bar */}
       {budgets.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex items-center gap-1.5 bg-zinc-100/90 p-1 rounded-2xl border border-zinc-200/60 text-xs shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setCategoryFilter("all")}
-              className={`px-3 py-1.5 rounded-xl font-semibold transition-all cursor-pointer ${
-                categoryFilter === "all"
-                  ? "bg-white text-zinc-950 shadow-2xs"
-                  : "text-zinc-500 hover:text-zinc-900"
-              }`}
-            >
-              Todas ({budgetsWithSpent.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setCategoryFilter("risk")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-semibold transition-all cursor-pointer ${
-                categoryFilter === "risk"
-                  ? "bg-white text-zinc-950 shadow-2xs"
-                  : "text-zinc-500 hover:text-zinc-900"
-              }`}
-            >
-              <span>En Riesgo / Excedidas ({riskCount})</span>
-              {riskCount > 0 && (
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setCategoryFilter("ok")}
-              className={`px-3 py-1.5 rounded-xl font-semibold transition-all cursor-pointer ${
-                categoryFilter === "ok"
-                  ? "bg-white text-zinc-950 shadow-2xs"
-                  : "text-zinc-500 hover:text-zinc-900"
-              }`}
-            >
-              Con Margen ({okCount})
-            </button>
-          </div>
+          <SegmentedControl
+            label="Filtrar categorías"
+            className="w-full sm:w-96"
+            value={categoryFilter}
+            onChange={setCategoryFilter}
+            segments={[
+              { value: "all", label: `Todas (${budgetsWithSpent.length})` },
+              { value: "risk", label: `En riesgo (${riskCount})`, title: "Cerca del límite o excedidas" },
+              { value: "ok", label: `Con margen (${okCount})` },
+            ]}
+          />
         </div>
       )}
 
       {/* Category Budgets Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="group-list grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {displayedBudgets.map((b) => {
           const percentage = b.percentage;
           const isOver = b.isOver;
@@ -1007,8 +852,11 @@ export default function BudgetView() {
                         </h3>
                         <Edit3 className="w-3 h-3 text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity" />
                       </div>
-                      <p className="text-[11px] text-zinc-400">
-                        {periodView === "monthly" ? "Tope Mensual" : periodView === "biweekly" ? `Quincena ${selectedFortnight}` : `Semana ${selectedWeek}`}
+                      <p className="sm:hidden text-[13px] text-zinc-500">
+                        {formatMoney(b.spent, budgetCurrency)} de {formatMoney(b.allocated, budgetCurrency)}
+                      </p>
+                      <p className="hidden sm:block text-[11px] text-zinc-400">
+                        {periodView === "monthly" ? "Tope mensual" : periodView === "biweekly" ? `Quincena ${selectedFortnight}` : `Semana ${selectedWeek}`}
                       </p>
                     </div>
                   </div>
@@ -1046,8 +894,8 @@ export default function BudgetView() {
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-zinc-100 space-y-2">
-                <div className="flex items-baseline justify-between">
+              <div className="sm:pt-2 sm:border-t border-zinc-100 space-y-2">
+                <div className="hidden sm:flex items-baseline justify-between">
                   <div>
                     <span className="text-[11px] text-zinc-400 block">Gastado en período</span>
                     <span className={`text-sm font-bold ${isOver ? "text-rose-600" : "text-zinc-950"}`}>
@@ -1056,7 +904,7 @@ export default function BudgetView() {
                   </div>
                   <div className="text-right">
                     <span className="text-[11px] text-zinc-400 block">
-                      {periodView === "monthly" ? "Límite Mes" : periodView === "biweekly" ? "Límite Quincenal" : "Límite Semanal"}
+                      {periodView === "monthly" ? "Límite del mes" : periodView === "biweekly" ? "Límite quincenal" : "Límite semanal"}
                     </span>
                     <span className="text-sm font-bold text-zinc-500">
                       {formatMoney(b.allocated, budgetCurrency)}
@@ -1065,7 +913,7 @@ export default function BudgetView() {
                 </div>
 
                 {/* Saldo Remanente Directo por Tarjeta */}
-                <div className="flex items-center justify-between pt-1.5 border-t border-dashed border-zinc-200/80 text-xs">
+                <div className="flex items-center justify-between sm:pt-1.5 sm:border-t border-dashed border-zinc-200/80 text-xs">
                   <span className="text-[11px] text-zinc-500 font-medium">
                     {remaining >= 0 ? "Te quedan:" : "Excedido por:"}
                   </span>

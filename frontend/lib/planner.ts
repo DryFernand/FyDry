@@ -147,7 +147,7 @@ export function computePlan(plan: PlanData): PlanResult {
   const restBySource = new Map<string, PlanTransfer>();
   for (const t of valid.filter((t) => t.mode === "rest")) {
     if (restBySource.has(t.fromId)) {
-      results.get(t.fromId)!.issues.push('Solo puede haber un "resto" por cuenta.');
+      results.get(t.fromId)!.issues.push("Solo un traspaso por cuenta puede llevarse lo que sobre.");
       amounts.set(t.id, 0);
     } else {
       restBySource.set(t.fromId, t);
@@ -174,14 +174,14 @@ export function computePlan(plan: PlanData): PlanResult {
       const available = inflow - fixedOut - spend - num(a.keep);
       // Si cobra impuesto, se transfiere lo máximo que cabe con el impuesto incluido
       const amount = available > 0 ? (t.applyTax ? Math.floor((available / (1 + plan.taxRate)) * 100) / 100 : round(available)) : 0;
-      if (available <= 0) r.issues.push('No queda nada para transferir como "resto".');
+      if (available <= 0) r.issues.push("Después de tus pagos no sobra nada para mover.");
       amounts.set(t.id, amount);
       pending.delete(accountId);
       progressed = true;
     }
   }
   if (pending.size > 0) {
-    errors.push(`Hay un ciclo de "resto" entre ${[...pending].map(name).join(", ")}. Cambia alguna transferencia a monto fijo.`);
+    errors.push(`Los traspasos de «todo lo que sobre» dan vueltas entre ${[...pending].map(name).join(", ")}. Cambia uno a una cantidad fija.`);
     for (const id of pending) amounts.set(restBySource.get(id)!.id, 0);
   }
 

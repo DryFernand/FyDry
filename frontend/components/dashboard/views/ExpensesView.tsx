@@ -9,7 +9,6 @@ import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowDownRight,
   Plus,
-  Search,
   X,
   Receipt,
   Tag,
@@ -38,10 +37,7 @@ import {
   AlertTriangle,
   TrendingUp,
   PiggyBank,
-  ChevronLeft,
   ChevronRight,
-  RotateCcw,
-  Calendar,
   Wallet,
   Paperclip,
   Eye,
@@ -49,6 +45,10 @@ import {
   Loader2,
   LucideIcon,
 } from "lucide-react";
+import ScreenHeader from "@/components/ui/ScreenHeader";
+import MonthNav from "@/components/ui/MonthNav";
+import { FilterSelect, SearchField } from "@/components/ui/ListFilters";
+import { formatDay } from "@/lib/dates";
 import { TransactionItem, AccountItem } from "../types";
 import { useCategories } from "@/lib/useCategories";
 import { useLanguage } from "@/context/LanguageContext";
@@ -198,13 +198,6 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
     budgetResetDay,
     (language as "es" | "en") || "es"
   );
-  // Etiqueta de mes: solo el mes; agrega el año si es distinto al actual.
-  const cycleYear = cycleRange.startDate.getFullYear();
-  const monthLabel =
-    cycleRange.startDate
-      .toLocaleDateString(language === "en" ? "en-US" : "es-DO", { month: "long" })
-      .replace(/^./, (c) => c.toUpperCase()) +
-    (cycleYear !== new Date().getFullYear() ? ` ${cycleYear}` : "");
 
   const isCurrentCycle = () => {
     const cur = getCycleRange(new Date(), budgetResetDay);
@@ -618,33 +611,17 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
 
   return (
     <div className="space-y-6">
-      {/* Header & Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-3xl border border-zinc-200/80 shadow-xs">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
-              {t.expenses.title}
-            </h1>
-            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200/60 flex items-center gap-1.5">
-              <Calendar className="w-3 h-3 text-zinc-500" />
-              <span>{monthLabel}</span>
-              <span className="text-zinc-400">·</span>
-              <span className="text-zinc-500 font-normal">Reinicio día {budgetResetDay}</span>
-            </span>
-            {scope === "all" && (
-              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60">
-                Historial completo
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-zinc-500">
-            {t.expenses.subtitle}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Scope Selector: Ciclo vs Historial */}
-          <SegmentedControl
+      <ScreenHeader
+        title={t.expenses.title}
+        subtitle={t.expenses.subtitle}
+        meta={
+          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-500 border border-zinc-200/60">
+            Reinicio día {budgetResetDay}
+          </span>
+        }
+        actions={[{ label: t.expenses.addExpense, icon: Plus, onClick: openCreateModal, primary: true }]}
+      >
+        <SegmentedControl
             label="Período"
             className="w-full sm:w-64"
             value={scope}
@@ -654,65 +631,24 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
               { value: "all", label: "Historial completo" },
             ]}
           />
-
-          {/* Navegador de Meses (visible cuando scope === "cycle") */}
-          {scope === "cycle" && (
-            <div className="flex items-center bg-zinc-100/90 rounded-2xl p-1 border border-zinc-200/60 shadow-2xs">
-              <button
-                type="button"
-                onClick={handlePrevMonth}
-                className="p-1.5 rounded-xl hover:bg-white hover:text-zinc-950 text-zinc-600 transition-all cursor-pointer shadow-2xs"
-                title="Mes anterior"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-
-              <div className="flex items-center gap-1.5 px-3 py-1 text-xs font-bold text-zinc-900 min-w-[120px] justify-center text-center">
-                <span>{cycleLabel}</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleNextMonth}
-                className="p-1.5 rounded-xl hover:bg-white hover:text-zinc-950 text-zinc-600 transition-all cursor-pointer shadow-2xs"
-                title="Mes siguiente"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
-          {/* Botón Volver a Ciclo Actual */}
-          {scope === "cycle" && !isCurrentCycle() && (
-            <button
-              type="button"
-              onClick={handleCurrentMonth}
-              className="flex items-center gap-1 py-2 px-3 rounded-2xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-semibold transition-all cursor-pointer border border-zinc-200/60 shadow-2xs"
-              title="Volver al ciclo actual"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Ciclo actual</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t.expenses.addExpense}</span>
-          </button>
-        </div>
-      </div>
+        {scope === "cycle" && (
+          <MonthNav
+            label={cycleLabel}
+            isCurrent={isCurrentCycle()}
+            onPrev={handlePrevMonth}
+            onNext={handleNextMonth}
+            onToday={handleCurrentMonth}
+          />
+        )}
+      </ScreenHeader>
 
       {/* Overview stats: 4 Tarjetas Analíticas Responsive */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="stat-list grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Tarjeta 1: Total Gastado en Ciclo */}
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-zinc-500">
-              {scope === "cycle" ? t.expenses.totalSpentMonth : "Gastado en Ciclo"}
+              {scope === "cycle" ? t.expenses.totalSpentMonth : "Gastado en el ciclo"}
             </span>
             <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
               Ciclo
@@ -745,7 +681,7 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
         {/* Tarjeta 3: Categoría de Mayor Consumo */}
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500">Mayor Consumo</span>
+            <span className="text-xs font-semibold text-zinc-500">Mayor gasto</span>
             <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/50">
               Categoría
             </span>
@@ -791,75 +727,36 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
           </div>
           <div className="text-[11px] text-zinc-400 flex items-center justify-between">
             <span>Todos los períodos</span>
-            <span className="text-[11px] font-medium text-zinc-500 bg-zinc-50 px-1.5 py-0.5 rounded border border-zinc-200/40">
-              Reinicio: Día {budgetResetDay}
-            </span>
           </div>
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Buscador de texto */}
-          <div className="relative flex-1 max-w-md">
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={t.expenses.searchPlaceholder}
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-zinc-200 bg-zinc-50/50 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 focus:bg-white transition-all shadow-2xs"
-            />
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5 pointer-events-none" />
-          </div>
-
-          {/* Selectores de filtro */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
-            {/* Selector de filtro por cuenta */}
-            <div className="relative shrink-0 sm:w-48">
-              <div className="absolute left-3 top-2.5 pointer-events-none text-zinc-400">
-                <Wallet className="w-4 h-4" />
-              </div>
-              <select
-                value={selectedAccountFilter}
-                onChange={(e) => setSelectedAccountFilter(e.target.value)}
-                className="w-full pl-9 pr-7 py-2 rounded-xl border border-zinc-200 bg-zinc-50/50 text-xs font-semibold text-zinc-700 hover:text-zinc-950 focus:outline-none focus:border-zinc-900 focus:bg-white transition-all shadow-2xs cursor-pointer truncate"
-              >
-                <option value="all">{language === "es" ? "Todas las Cuentas" : "All Accounts"}</option>
-                {accounts.map((acc) => (
-                  <option key={acc.id} value={acc.name}>
-                    {acc.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Selector de filtro por categoría */}
-            <div className="relative shrink-0 sm:w-56">
-              <div className="absolute left-3 top-2.5 pointer-events-none text-zinc-400">
-                <Tag className="w-4 h-4" />
-              </div>
-              <select
-                value={
-                  selectedCategory === "Todos" || selectedCategory === "All"
-                    ? language === "es"
-                      ? "Todos"
-                      : "All"
-                    : selectedCategory
-                }
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="w-full pl-9 pr-7 py-2 rounded-xl border border-zinc-200 bg-zinc-50/50 text-xs font-semibold text-zinc-700 hover:text-zinc-950 focus:outline-none focus:border-zinc-900 focus:bg-white transition-all shadow-2xs cursor-pointer truncate"
-              >
-                <option value={language === "es" ? "Todos" : "All"}>
-                  {language === "es" ? "Todas las Categorías" : "All Categories"}
+      {/* Buscador, filtros y lista */}
+      <div className="list-card bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <SearchField value={searchTerm} onChange={setSearchTerm} placeholder={t.expenses.searchPlaceholder} />
+          <div className="grid grid-cols-2 sm:flex gap-2.5">
+            <FilterSelect label="Filtrar por cuenta" icon={Wallet} value={selectedAccountFilter} onChange={setSelectedAccountFilter}>
+              <option value="all">{language === "es" ? "Cuentas" : "Accounts"}</option>
+              {accounts.map((acc) => (
+                <option key={acc.id} value={acc.name}>
+                  {acc.name}
                 </option>
-                {allCategoryOptions.map((catName) => (
-                  <option key={catName} value={catName}>
-                    {catName}
-                  </option>
-                ))}
-              </select>
-            </div>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Filtrar por categoría"
+              icon={Tag}
+              value={selectedCategory === "Todos" || selectedCategory === "All" ? (language === "es" ? "Todos" : "All") : selectedCategory}
+              onChange={setSelectedCategory}
+            >
+              <option value={language === "es" ? "Todos" : "All"}>{language === "es" ? "Categorías" : "Categories"}</option>
+              {allCategoryOptions.map((catName) => (
+                <option key={catName} value={catName}>
+                  {catName}
+                </option>
+              ))}
+            </FilterSelect>
           </div>
         </div>
 
@@ -890,12 +787,9 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
                         />
                       )}
                     </div>
-                    <div className="text-[13px] text-zinc-400 flex items-center gap-1.5">
-                      <span className="hidden sm:inline font-medium text-zinc-600">{exp.category}</span>
-                      <span className="hidden sm:inline">•</span>
-                      <span className="hidden sm:inline">{exp.account}</span>
-                      <span className="hidden sm:inline">•</span>
-                      <span>{exp.date}</span>
+                    <div className="text-[13px] text-zinc-500 truncate">
+                      {exp.category}
+                      <span className="hidden sm:inline"> · {exp.account}</span>
                     </div>
                   </div>
                 </div>
@@ -904,11 +798,9 @@ export default function ExpensesView({ initialDraft, onClearDraft }: ExpensesVie
                   <div className="text-sm font-semibold text-zinc-950">
                     -{formatMoney(exp.amount, accounts.find((a) => a.name === exp.account)?.currency || mainCurrency)}
                   </div>
-                  <span className="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 font-medium">
-                    {exp.category}
-                  </span>
+                  <div className="text-[13px] text-zinc-500">{formatDay(exp.date, language)}</div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-zinc-300 shrink-0 ml-1" aria-hidden="true" />
+                <ChevronRight className="hidden sm:block w-4 h-4 text-zinc-300 shrink-0 ml-1" aria-hidden="true" />
               </div>
             );
           })}

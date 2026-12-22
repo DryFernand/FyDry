@@ -24,6 +24,9 @@ import {
   Zap,
   Sparkles,
 } from "lucide-react";
+import ScreenHeader from "@/components/ui/ScreenHeader";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import { formatDay } from "@/lib/dates";
 import { DebtItem, AccountItem } from "../types";
 import { useLanguage } from "@/context/LanguageContext";
 import {
@@ -62,7 +65,7 @@ const getDebtIcon = (type: string) => {
 };
 
 export default function DebtsView() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [debts, setDebts] = useState<DebtItem[]>([]);
   const [accounts, setAccounts] = useState<AccountItem[]>([]);
@@ -337,29 +340,14 @@ export default function DebtsView() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-3xl border border-zinc-200/80 shadow-xs">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
-            {t.debts.title}
-          </h1>
-          <p className="text-xs text-zinc-500 mt-1">
-            {t.debts.subtitle} · Paga cuotas e impacta tu presupuesto
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-700 text-white hover:bg-emerald-800 transition-all font-semibold text-xs shadow-xs cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{t.debts.addDebt}</span>
-        </button>
-      </div>
+      <ScreenHeader
+        title={t.debts.title}
+        subtitle={`${t.debts.subtitle} · Paga cuotas e impacta tu presupuesto`}
+        actions={[{ label: t.debts.addDebt, icon: Plus, onClick: openCreateModal, primary: true }]}
+      />
 
       {/* Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="stat-list grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {/* Total Deuda Pendiente */}
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
@@ -388,7 +376,7 @@ export default function DebtsView() {
         </div>
 
         {/* Progreso de Liquidación */}
-        <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2 sm:col-span-2 lg:col-span-1">
+        <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2 sm:col-span-2 lg:col-span-1 stat-wide">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-zinc-500">{t.debts.liquidationProgress}</span>
             <span className="text-xs font-bold text-zinc-950">
@@ -414,44 +402,19 @@ export default function DebtsView() {
       <div className="space-y-4">
         {debts.length > 0 && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            {/* Filter Pills */}
-            <div className="flex items-center gap-1.5 bg-zinc-100/90 p-1 rounded-2xl border border-zinc-200/60 text-xs shadow-2xs w-fit">
-              <button
-                type="button"
-                onClick={() => setDebtFilter("all")}
-                className={`px-3 py-1.5 rounded-xl font-semibold transition-all cursor-pointer ${
-                  debtFilter === "all"
-                    ? "bg-white text-zinc-950 shadow-2xs"
-                    : "text-zinc-500 hover:text-zinc-900"
-                }`}
-              >
-                Todas ({debts.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setDebtFilter("active")}
-                className={`px-3 py-1.5 rounded-xl font-semibold transition-all cursor-pointer ${
-                  debtFilter === "active"
-                    ? "bg-white text-zinc-950 shadow-2xs"
-                    : "text-zinc-500 hover:text-zinc-900"
-                }`}
-              >
-                Activas ({activeDebtsCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setDebtFilter("liquidated")}
-                className={`px-3 py-1.5 rounded-xl font-semibold transition-all cursor-pointer ${
-                  debtFilter === "liquidated"
-                    ? "bg-white text-zinc-950 shadow-2xs"
-                    : "text-zinc-500 hover:text-zinc-900"
-                }`}
-              >
-                Liquidadas ({liquidatedDebtsCount})
-              </button>
-            </div>
+            <SegmentedControl
+              label="Filtrar deudas"
+              className="w-full sm:w-96"
+              value={debtFilter}
+              onChange={setDebtFilter}
+              segments={[
+                { value: "all", label: `Todas (${debts.length})` },
+                { value: "active", label: `Activas (${activeDebtsCount})` },
+                { value: "liquidated", label: `Liquidadas (${liquidatedDebtsCount})` },
+              ]}
+            />
 
-            <div className="text-[11px] text-zinc-400 font-medium">
+            <div className="hidden sm:block text-[11px] text-zinc-400 font-medium">
               Mostrando {displayedDebts.length} {displayedDebts.length === 1 ? "compromiso" : "compromisos"}
             </div>
           </div>
@@ -493,31 +456,31 @@ export default function DebtsView() {
                       <h3 className="text-sm font-bold text-zinc-950 group-hover:text-zinc-700">
                         {d.creditor}
                       </h3>
-                      <Edit3 className="w-3 h-3 text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                      <Edit3 className="hidden sm:block w-3 h-3 text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity" />
                       {isLiquidated && (
                         <span className="px-2 py-0.5 rounded-md bg-green-50 text-green-700 text-[11px] font-bold">
                           Liquidada
                         </span>
                       )}
                       {isAvalanche && (
-                        <span className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/60 rounded px-1.5 py-0.5 inline-flex items-center gap-1 font-medium">
+                        <span title="Método avalancha: pagar antes la de mayor interés" className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/60 rounded px-1.5 py-0.5 inline-flex items-center gap-1 font-medium">
                           <Zap className="w-3 h-3 text-amber-600" />
-                          <span>Prioridad avalancha (mayor interés)</span>
+                          <span>Paga primero: más interés</span>
                         </span>
                       )}
                       {isSnowball && (
-                        <span className="text-[11px] text-blue-800 bg-blue-50 border border-blue-200/60 rounded px-1.5 py-0.5 inline-flex items-center gap-1 font-medium">
+                        <span title="Método bola de nieve: pagar antes la de menor saldo" className="text-[11px] text-blue-800 bg-blue-50 border border-blue-200/60 rounded px-1.5 py-0.5 inline-flex items-center gap-1 font-medium">
                           <Sparkles className="w-3 h-3 text-blue-600" />
-                          <span>Prioridad bola de nieve (menor saldo)</span>
+                          <span>Más fácil de saldar</span>
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-zinc-400 flex items-center gap-2 mt-0.5">
+                    <div className="text-[11px] text-zinc-400 flex flex-wrap items-center gap-x-2 mt-0.5">
                       <span>{d.type}</span>
                       <span>•</span>
-                      <span>TIN: {d.interestRate}%</span>
+                      <span title="Tasa de interés anual">{d.interestRate}% interés</span>
                       <span>•</span>
-                      <span>{d.dueDate}</span>
+                      <span>{formatDay(d.dueDate, language)}</span>
                     </div>
                     {!isLiquidated && (
                       <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 text-[11px] font-medium border border-zinc-200/60 mt-1.5">
@@ -536,7 +499,7 @@ export default function DebtsView() {
                   <div className="text-left sm:text-right">
                     <div className={`text-base font-bold ${isLiquidated ? "text-green-600 line-through" : "text-zinc-950"}`}>
                       {formatMoney(d.remainingAmount, mainCurrency)}{" "}
-                      <span className="text-xs text-zinc-400 font-normal">
+                      <span className="block sm:inline text-xs text-zinc-400 font-normal">
                         de {formatMoney(d.totalAmount, mainCurrency)}
                       </span>
                     </div>

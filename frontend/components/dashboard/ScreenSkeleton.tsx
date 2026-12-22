@@ -25,10 +25,10 @@ const Bone = ({ className = "" }: { className?: string }) => (
 
 /** Cabecera blanca: título, subtítulo y botón(es) de acción. */
 const Header = ({ actions = 1 }: { actions?: number }) => (
-  <div className={`${card} flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
+  <div className={`screen-header ${card} flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
     <div className="space-y-2">
       <Bone className="h-7 w-56" />
-      <Bone className="h-3 w-72 max-w-full" />
+      <Bone className="hidden sm:block h-3 w-72 max-w-full" />
     </div>
     <div className="flex gap-2">
       {Array.from({ length: actions }, (_, i) => (
@@ -39,7 +39,7 @@ const Header = ({ actions = 1 }: { actions?: number }) => (
 );
 
 const StatCards = ({ count }: { count: 3 | 4 }) => (
-  <div className={`grid grid-cols-1 sm:grid-cols-2 ${statCols[count]} gap-4`}>
+  <div className={`stat-list grid grid-cols-1 sm:grid-cols-2 ${statCols[count]} gap-4`}>
     {Array.from({ length: count }, (_, i) => (
       <div key={i} className={`${card} space-y-3`}>
         <div className="flex items-center justify-between">
@@ -56,8 +56,8 @@ const StatCards = ({ count }: { count: 3 | 4 }) => (
 /** Barra de búsqueda/filtros y filas de un listado. */
 const ListCard = ({ rows = 6, filters = 2 }: { rows?: number; filters?: number }) => (
   <div className={`${card} space-y-4`}>
-    <div className="flex flex-col sm:flex-row gap-3">
-      <Bone className="h-10 flex-1 rounded-xl" />
+    <div className="grid grid-cols-2 sm:flex gap-3">
+      <Bone className="h-10 col-span-2 sm:flex-1 rounded-xl" />
       {Array.from({ length: filters }, (_, i) => (
         <Bone key={i} className="h-10 sm:w-40 rounded-xl" />
       ))}

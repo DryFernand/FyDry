@@ -13,6 +13,7 @@ import {
   Trash2,
   ArrowDownCircle,
 } from "lucide-react";
+import ScreenHeader from "@/components/ui/ScreenHeader";
 import { AccountItem } from "../types";
 import { useLanguage } from "@/context/LanguageContext";
 import {
@@ -215,29 +216,14 @@ export default function AccountsView() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-3xl border border-zinc-200/80 shadow-xs">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
-            {t.accounts.title}
-          </h1>
-          <p className="text-xs text-zinc-500 mt-1">
-            {t.accounts.subtitle}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-700 text-white hover:bg-emerald-800 transition-all font-semibold text-xs shadow-xs cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{t.accounts.addAccount}</span>
-        </button>
-      </div>
+      <ScreenHeader
+        title={t.accounts.title}
+        subtitle={t.accounts.subtitle}
+        actions={[{ label: t.accounts.addAccount, icon: Plus, onClick: openCreateModal, primary: true }]}
+      />
 
       {/* Overview Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="stat-list grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Bank Total */}
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">

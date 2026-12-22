@@ -445,9 +445,160 @@ html.dark .segment-thumb {
 /* ===== Hojas (sheets) estilo iPhone, según Apple HIG ===== */
 /* En el teléfono las ventanas suben desde abajo con esquinas superiores redondeadas y un asa;
    en tablet y PC siguen centradas. */
+/* ===== Orden de las pantallas en el teléfono (Apple HIG: Layout, Lists and tables) =====
+   Todas siguen el mismo orden: título y acciones → período → resumen → buscador y filtros → lista. */
+@media screen and (max-width: 639.98px) {
+  /* Título grande sobre el fondo, sin tarjeta alrededor */
+  html .screen-header {
+    background: transparent !important;
+    border: 0;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
+  }
+  /* Resúmenes y categorías: una sola tarjeta con filas en vez de varias tarjetas altas */
+  .stat-list,
+  .group-list {
+    display: block;
+    border-radius: 1.5rem;
+    border: 1px solid var(--color-zinc-200);
+    background: #ffffff;
+    overflow: hidden;
+  }
+  html.dark :is(.stat-list, .group-list) {
+    background: #1c1c1e;
+  }
+  html :is(.stat-list, .group-list) > * {
+    background: transparent !important;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0.75rem 1rem;
+  }
+  html :is(.stat-list, .group-list) > * + * {
+    border-top: 1px solid var(--color-zinc-100);
+  }
+  /* Fila: etiqueta y nota a la izquierda, cifra a la derecha */
+  .stat-list > :not(.stat-wide) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+  .stat-list > :not(.stat-wide) > * {
+    grid-column: 1;
+    margin: 0;
+    justify-content: flex-start;
+    column-gap: 0.375rem;
+  }
+  .stat-list > :not(.stat-wide) > :nth-child(2) {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    max-width: 13rem;
+    text-align: right;
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  /* Los iconos y etiquetas de adorno de la tarjeta grande sobran en una fila */
+  .stat-list > :not(.stat-wide) > :first-child > :last-child:not(:first-child) {
+    display: none;
+  }
+  .stat-list > :not(.stat-wide) > :nth-child(2) > svg {
+    display: none;
+  }
+  .list-card {
+    padding: 1rem;
+  }
+  /* Tablas: cada registro es un bloque con "etiqueta … valor"; nada se corta ni pide deslizar de lado */
+  .table-stack,
+  .table-stack :is(tbody, tfoot, tr) {
+    display: block;
+  }
+  .table-stack thead {
+    display: none;
+  }
+  .table-stack tr {
+    padding: 0.625rem 0;
+  }
+  .table-stack td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.125rem 0;
+    text-align: right;
+  }
+  .table-stack td:first-child {
+    font-size: 0.9375rem;
+    text-align: left;
+  }
+  .table-stack td[data-label]::before {
+    content: attr(data-label);
+    font-family: var(--font-sans, inherit);
+    font-weight: 400;
+    color: var(--color-zinc-500);
+    text-align: left;
+  }
+  .table-stack tfoot tr {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    background: transparent;
+  }
+  .table-stack tfoot td:last-child {
+    white-space: nowrap;
+  }
+  .table-stack tfoot td {
+    display: block;
+  }
+}
+@media (min-width: 768px) {
+  /* En la barra lateral de Ajustes no van separadores y la sección abierta se marca con color */
+  html .settings-nav > * + * {
+    background-image: none;
+  }
+  html .settings-tab-active {
+    background-color: var(--color-emerald-700);
+    color: #ffffff;
+  }
+}
+/* Modo oscuro: las variantes de Tailwind también deben usar la superficie oscura, no blanco puro */
+html.dark .focus\:bg-white:focus {
+  background-color: #1c1c1e;
+}
+@media (hover: hover) {
+  html.dark .hover\:bg-white:hover {
+    background-color: #2c2c2e;
+  }
+}
+
 @keyframes sheet-up {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
+}
+/* Con una ventana abierta, la página de atrás no se mueve (todas llevan aria-modal) */
+html:has([aria-modal="true"]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+/* El contenido de la hoja solo se desliza hacia arriba y abajo, y al llegar al tope no arrastra la página */
+.sheet-panel {
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+}
+/* Igual para las zonas con scroll propio dentro de la hoja */
+.sheet-panel .overflow-y-auto {
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+/* Safari en iPhone da a las fechas un ancho propio que se sale del formulario */
+.sheet-panel :is(input[type="date"], input[type="month"], input[type="time"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
 }
 @media (max-width: 639.98px) {
   .sheet-overlay {

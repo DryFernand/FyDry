@@ -6,8 +6,9 @@ import SyncBadge from "@/components/dashboard/SyncBadge";
 import { isOfflineId } from "@/lib/offlineQueue";
 import { motion, AnimatePresence } from "motion/react";
 import {
+  Plus,
+  Wallet,
   ArrowLeftRight,
-  Search,
   X,
   Trash2,
   CreditCard,
@@ -16,10 +17,13 @@ import {
   Receipt,
   Percent,
   PiggyBank,
-  Filter,
   Upload,
   ChevronRight,
 } from "lucide-react";
+import ScreenHeader from "@/components/ui/ScreenHeader";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import { FilterSelect, SearchField } from "@/components/ui/ListFilters";
+import { formatDay } from "@/lib/dates";
 import { MovementItem, AccountItem } from "../types";
 import { useLanguage } from "@/context/LanguageContext";
 import {
@@ -53,7 +57,7 @@ interface MovementsViewProps {
 }
 
 export default function MovementsView({ initialDraft, onClearDraft }: MovementsViewProps = {}) {
-  const { language } = useLanguage();
+  const { t, language } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [movements, setMovements] = useState<MovementItem[]>([]);
   const [accounts, setAccounts] = useState<AccountItem[]>([]);
@@ -350,48 +354,26 @@ export default function MovementsView({ initialDraft, onClearDraft }: MovementsV
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-3xl border border-zinc-200/80 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-950 flex items-center gap-2">
-              <span>Movimientos & traspasos</span>
-            </h1>
-            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200/60">
-              {monthLabel}
-            </span>
-          </div>
-          <p className="text-xs text-zinc-500 mt-1">
-            Transfiere dinero entre tus cuentas, calcula impuestos bancarios y sincroniza con tu presupuesto.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setIsImportOpen(true)}
-            className="flex items-center gap-2 py-2 px-3.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 hover:text-zinc-950 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>{language === "en" ? "Import CSV / PDF" : "Importar CSV / PDF"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="flex items-center gap-2 py-2 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-          >
-            <ArrowLeftRight className="w-3.5 h-3.5" />
-            <span>Nuevo traspaso</span>
-          </button>
-        </div>
-      </div>
+      <ScreenHeader
+        title={t.nav.movements}
+        subtitle="Transfiere dinero entre tus cuentas, calcula impuestos bancarios y sincroniza con tu presupuesto."
+        meta={
+          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200/60">
+            {monthLabel}
+          </span>
+        }
+        actions={[
+          { label: language === "en" ? "Import CSV / PDF" : "Importar CSV / PDF", icon: Upload, onClick: () => setIsImportOpen(true) },
+          { label: "Nuevo traspaso", icon: Plus, onClick: openCreateModal, primary: true },
+        ]}
+      />
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="stat-list grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Total Transferred This Month */}
         <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500">Total Traspasado</span>
+            <span className="text-xs font-semibold text-zinc-500">Total traspasado</span>
             <div className="w-7 h-7 rounded-xl bg-zinc-100 text-zinc-800 flex items-center justify-center">
               <ArrowLeftRight className="w-3.5 h-3.5" />
             </div>
@@ -437,88 +419,32 @@ export default function MovementsView({ initialDraft, onClearDraft }: MovementsV
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-4">
-        {/* Pastillas / Tabs de Naturaleza de Traspaso */}
-        <div className="flex flex-wrap items-center gap-1.5 pb-1 border-b border-zinc-100">
-          <button
-            type="button"
-            onClick={() => setMovementFilter("all")}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-              movementFilter === "all"
-                ? "bg-emerald-700 text-white shadow-xs"
-                : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200/70"
-            }`}
-          >
-            Todos ({movements.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setMovementFilter("savings")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-              movementFilter === "savings"
-                ? "bg-green-600 text-white shadow-xs"
-                : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200/70"
-            }`}
-          >
-            <PiggyBank className="w-3.5 h-3.5" />
-            <span>Hacia Ahorro ({savingsMovementsCount})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMovementFilter("standard")}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-              movementFilter === "standard"
-                ? "bg-emerald-700 text-white shadow-xs"
-                : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200/70"
-            }`}
-          >
-            Entre Cuentas ({standardMovementsCount})
-          </button>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          {/* Search */}
-          <div className="relative flex-1 max-w-md">
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar por concepto o cuenta..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-zinc-200 bg-zinc-50/50 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 focus:bg-white transition-all shadow-2xs"
-            />
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5 pointer-events-none" />
-          </div>
-
-          {/* Filtros (naturaleza de traspaso) */}
-          <div className="flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-2.5 py-1 shadow-2xs">
-            <Filter className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-            <span className="text-xs font-semibold text-zinc-500">Filtros</span>
-            <select
-              value={movementFilter}
-              onChange={(e) => setMovementFilter(e.target.value as MovementFilterType)}
-              className="bg-transparent text-zinc-800 text-xs font-semibold focus:outline-none cursor-pointer"
-            >
-              <option value="all">Todos</option>
-              <option value="savings">Ahorro</option>
-              <option value="standard">Estándar</option>
-            </select>
-          </div>
-
-          {/* Account Filter */}
+      {/* Buscador, filtros y lista */}
+      <div className="list-card bg-white p-5 rounded-3xl border border-zinc-200/80 shadow-xs space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+          <SegmentedControl
+            label="Tipo de traspaso"
+            className="w-full lg:w-80 shrink-0"
+            value={movementFilter}
+            onChange={setMovementFilter}
+            segments={[
+              { value: "all", label: "Todos", title: `${movements.length} traspasos` },
+              { value: "savings", label: "A ahorro", title: `${savingsMovementsCount} traspasos` },
+              { value: "standard", label: "Entre cuentas", title: `${standardMovementsCount} traspasos` },
+            ]}
+          />
+          <SearchField value={searchTerm} onChange={setSearchTerm} placeholder="Buscar por concepto o cuenta..." />
           {accounts.length > 0 && (
-            <select
-              value={selectedAccountFilter}
-              onChange={(e) => setSelectedAccountFilter(e.target.value)}
-              className="py-1.5 px-3 rounded-xl border border-zinc-200 bg-white text-zinc-800 text-xs font-semibold focus:outline-none focus:border-zinc-900 cursor-pointer shadow-2xs"
-            >
-              <option value="all">Todas las Cuentas</option>
-              {accounts.map((a) => (
-                <option key={a.id} value={a.name}>
-                  {a.name} · {formatMoney(availableFunds(a), a.currency)}
-                </option>
-              ))}
-            </select>
+            <div className="lg:ml-auto">
+              <FilterSelect label="Filtrar por cuenta" icon={Wallet} value={selectedAccountFilter} onChange={setSelectedAccountFilter}>
+                <option value="all">Todas las cuentas</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.name}>
+                    {a.name} · {formatMoney(availableFunds(a), a.currency)}
+                  </option>
+                ))}
+              </FilterSelect>
+            </div>
           )}
         </div>
 
@@ -528,9 +454,9 @@ export default function MovementsView({ initialDraft, onClearDraft }: MovementsV
             <div
               key={item.id}
               onClick={() => openEditModal(item)}
-              className="py-4 flex items-center justify-between hover:bg-zinc-50/80 rounded-2xl px-3 -mx-3 transition-colors cursor-pointer group"
+              className="py-3.5 flex items-center justify-between hover:bg-zinc-50/80 rounded-2xl px-3 -mx-3 transition-colors cursor-pointer group"
             >
-              <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
                 <div className="w-10 h-10 rounded-2xl bg-zinc-100 text-zinc-800 flex items-center justify-center shrink-0 group-hover:bg-zinc-200 transition-colors">
                   <ArrowLeftRight className="w-4 h-4" />
                 </div>
@@ -541,21 +467,8 @@ export default function MovementsView({ initialDraft, onClearDraft }: MovementsV
                     </span>
                     <SyncBadge item={item} />
                   </div>
-                  <div className="text-[13px] text-zinc-500 flex flex-wrap items-center gap-2 mt-0.5">
-                    <span className="hidden sm:inline font-semibold text-zinc-800 bg-zinc-100 border border-zinc-200/60 px-2 py-0.5 rounded-md">
-                      De: {item.fromAccount}
-                    </span>
-                    <span className="hidden sm:inline text-zinc-400">➔</span>
-                    <span className="hidden sm:inline font-semibold text-zinc-800 bg-zinc-100 border border-zinc-200/60 px-2 py-0.5 rounded-md">
-                      A: {item.toAccount}
-                    </span>
-                    {item.taxAmount && item.taxAmount > 0 ? (
-                      <span className="hidden sm:inline font-semibold text-zinc-700 bg-zinc-100 border border-zinc-200/60 px-2 py-0.5 rounded-md">
-                        +{formatMoney(item.taxAmount, accounts.find((a) => a.name === item.fromAccount)?.currency || mainCurrency)} Impuesto
-                      </span>
-                    ) : null}
-                    <span className="hidden sm:inline">•</span>
-                    <span className="text-zinc-400">{item.date}</span>
+                  <div className="text-[13px] text-zinc-500 truncate">
+                    {item.fromAccount} → {item.toAccount}
                   </div>
                 </div>
               </div>
@@ -564,13 +477,14 @@ export default function MovementsView({ initialDraft, onClearDraft }: MovementsV
                 <div className="text-sm font-semibold text-zinc-950">
                   -{formatMoney(item.amount, accounts.find((a) => a.name === item.fromAccount)?.currency || mainCurrency)}
                 </div>
+                <div className="text-[13px] text-zinc-500">{formatDay(item.date, language)}</div>
                 <div className="hidden sm:block text-[11px] text-zinc-400">
                   {item.taxAmount && item.taxAmount > 0
                     ? `Salen ${formatMoney((item.amount + item.taxAmount), accounts.find((a) => a.name === item.fromAccount)?.currency || mainCurrency)}`
                     : "Traspaso exacto"}
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-zinc-300 shrink-0 ml-1" aria-hidden="true" />
+              <ChevronRight className="hidden sm:block w-4 h-4 text-zinc-300 shrink-0 ml-1" aria-hidden="true" />
             </div>
           ))}
 

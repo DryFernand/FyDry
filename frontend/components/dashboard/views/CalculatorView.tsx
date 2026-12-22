@@ -4,24 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { confirmAction } from "@/lib/feedback";
 import Switch from "@/components/ui/Switch";
 import { motion, AnimatePresence } from "motion/react";
-import {
-  Calculator,
-  Plus,
-  Trash2,
-  Save,
-  History,
-  Copy,
-  FilePlus2,
-  ArrowRight,
-  AlertTriangle,
-  RotateCcw,
-  CreditCard,
-  X,
-  Check,
-  CopyPlus,
-  Wallet,
-  Pencil,
-} from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, ChevronRight, Copy, CopyPlus, CreditCard, FilePlus2, History, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
+import ScreenHeader from "@/components/ui/ScreenHeader";
+import SegmentedControl from "@/components/ui/SegmentedControl";
 import type { AccountItem } from "../types";
 import {
   fetchAccountsApi,
@@ -41,7 +26,6 @@ import {
   type PlanAccount,
   type PlanTransfer,
   type PlanExpense,
-  type AccountResult,
 } from "@/lib/planner";
 import ConfirmDialog, { useEscapeKey } from "../ConfirmDialog";
 import ScreenSkeleton from "../ScreenSkeleton";
@@ -52,21 +36,21 @@ const CURRENCY = "DOP";
 
 const card = "bg-white rounded-3xl border border-zinc-200/80 shadow-xs";
 const input =
-  "w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900";
+  "w-full h-11 px-3 rounded-xl border border-zinc-200 bg-white text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900";
+const fieldLabel = "block space-y-1.5 text-[13px] font-medium text-zinc-700";
 const ghostBtn =
-  "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-zinc-50 cursor-pointer disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 min-h-11 sm:min-h-9 px-3.5 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-zinc-50 cursor-pointer disabled:opacity-50";
 const primaryBtn =
-  "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 min-h-11 px-3 whitespace-nowrap rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold cursor-pointer disabled:opacity-50";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const money = (n: number) => formatMoney(n, CURRENCY);
 const amt = (s: string) => Number(String(s).replace(/,/g, "")) || 0;
 
 type ModalMode =
-  | { entity: "income"; id: string | null }
   | { entity: "account"; id: string }
-  | { entity: "expense"; accountId: string; id: string | null }
-  | { entity: "transfer"; accountId: string; id: string | null };
+  | { entity: "expense"; id: string | null }
+  | { entity: "transfer"; id: string | null };
 
 const emptyForm = {
   label: "",
@@ -103,8 +87,40 @@ function withAccount(plan: PlanData, accountId: string, real: AccountItem[]): Pl
   return acc ? { ...plan, accounts: [...plan.accounts, toPlanAccount(acc)] } : plan;
 }
 
-function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
-  return <Switch checked={checked} onChange={onChange} label={label} />;
+/** Paso numerado con su pregunta y una explicación corta. */
+function Step({ n, title, help, children }: { n: number; title: string; help: string; children: React.ReactNode }) {
+  return (
+    <section className={`${card} p-4 sm:p-5 space-y-4`} aria-labelledby={`calc-step-${n}`}>
+      <div className="flex items-start gap-3">
+        <span className="w-7 h-7 rounded-full bg-emerald-700 text-white text-[13px] font-semibold flex items-center justify-center shrink-0" aria-hidden="true">
+          {n}
+        </span>
+        <div className="min-w-0">
+          <h2 id={`calc-step-${n}`} className="text-base font-bold text-zinc-950">{title}</h2>
+          <p className="text-[13px] text-zinc-500">{help}</p>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Fila que se toca para editar, con su monto y botón para quitarla. */
+function PlanRow({ title, detail, amount, onEdit, onRemove }: { title: string; detail: string; amount: string; onEdit: () => void; onRemove: () => void }) {
+  return (
+    <div className="flex items-center gap-1 py-1">
+      <button type="button" onClick={onEdit} className="flex-1 min-w-0 min-h-11 flex items-center justify-between gap-3 text-left cursor-pointer">
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-zinc-950 truncate">{title}</span>
+          <span className="block text-[13px] text-zinc-500">{detail}</span>
+        </span>
+        <span className="text-sm font-semibold text-zinc-950 shrink-0">{amount}</span>
+      </button>
+      <button type="button" onClick={onRemove} aria-label={`Quitar ${title}`} className="w-11 h-11 -mr-3 flex items-center justify-center text-zinc-400 hover:text-rose-600 cursor-pointer shrink-0">
+        <Trash2 className="w-4 h-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
 }
 
 export default function CalculatorView() {
@@ -114,14 +130,13 @@ export default function CalculatorView() {
   const [plan, setPlan] = useState<PlanData | null>(null);
   const [planName, setPlanName] = useState(autoPlanName());
   const [planId, setPlanId] = useState<string | null>(null);
-  const [summaryView, setSummaryView] = useState<"preview" | "applied">("preview");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState<PlannerSummaryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<PlannerSummaryItem | null>(null);
-  const [addAccountId, setAddAccountId] = useState("");
+  const [confirmNew, setConfirmNew] = useState(false);
   const [modal, setModal] = useState<ModalMode | null>(null);
   const [form, setForm] = useState(emptyForm);
 
@@ -183,7 +198,6 @@ export default function CalculatorView() {
     setMessage(null);
     setPlan((p) => (p ? fn(p) : p));
   };
-  const resultFor = (id: string) => result.accounts.find((r) => r.id === id);
   const notInPlan = realAccounts.filter((a) => !plan.accounts.some((p) => p.id === a.id));
   const ratePct = Math.round(taxRate * 100000) / 1000;
 
@@ -203,52 +217,60 @@ export default function CalculatorView() {
       expenses: p.expenses.filter((e) => e.accountId !== id),
       transfers: p.transfers.filter((t) => t.fromId !== id && t.toId !== id),
     }));
-  const addExpense = (accountId: string, preset?: Partial<PlanExpense>) =>
-    update((p) => ({
-      ...p,
-      expenses: [...p.expenses, { id: uid(), accountId, label: "", amount: "", kind: "gasto", applyTax: false, ...preset }],
-    }));
+  const addExpense = (expense: Omit<PlanExpense, "id">) =>
+    update((p) => withAccount({ ...p, expenses: [...p.expenses, { id: uid(), ...expense }] }, expense.accountId, realAccounts));
   const setExpense = (id: string, patch: Partial<PlanExpense>) =>
-    update((p) => ({ ...p, expenses: p.expenses.map((e) => (e.id === id ? { ...e, ...patch } : e)) }));
-  const setTransfer = (id: string, patch: Partial<PlanTransfer>) =>
     update((p) => {
-      const next = { ...p, transfers: p.transfers.map((t) => (t.id === id ? { ...t, ...patch } : t)) };
-      return patch.toId ? withAccount(next, patch.toId, realAccounts) : next;
+      const next = { ...p, expenses: p.expenses.map((e) => (e.id === id ? { ...e, ...patch } : e)) };
+      return patch.accountId ? withAccount(next, patch.accountId, realAccounts) : next;
+    });
+  const saveTransfer = (id: string | null, transfer: Omit<PlanTransfer, "id">, keep: string) =>
+    update((p) => {
+      const transfers = id ? p.transfers.map((t) => (t.id === id ? { id, ...transfer } : t)) : [...p.transfers, { id: uid(), ...transfer }];
+      const next = withAccount(withAccount({ ...p, transfers }, transfer.fromId, realAccounts), transfer.toId, realAccounts);
+      if (transfer.mode !== "rest") return next;
+      return { ...next, accounts: next.accounts.map((a) => (a.id === transfer.fromId ? { ...a, keep: keep || "0" } : a)) };
     });
 
   // ---------- modales ----------
-  const openIncome = (inc?: PlanData["incomes"][number]) => {
-    setModal({ entity: "income", id: inc?.id ?? null });
-    setForm({ ...emptyForm, label: inc?.label || "", amount: inc?.amount || "", accountId: inc?.accountId || plan.accounts[0]?.id || "" });
-  };
+  /** Cuenta que se propone por defecto: donde cae el dinero */
+  const mainAccountId = plan.incomes.find((i) => i.accountId)?.accountId || plan.accounts[0]?.id || realAccounts[0]?.id || "";
+  const accountName = (id: string) => realAccounts.find((a) => a.id === id)?.name || plan.accounts.find((a) => a.id === id)?.name || "Elige una cuenta";
+  const hasRest = (fromId: string, exceptId: string | null) =>
+    plan.transfers.some((x) => x.fromId === fromId && x.mode === "rest" && x.id !== exceptId);
+
   const openAccount = (acc: PlanAccount) => {
     setModal({ entity: "account", id: acc.id });
-    setForm({ ...emptyForm, startBalance: acc.startBalance, keep: acc.keep });
+    setForm({ ...emptyForm, startBalance: acc.startBalance });
   };
-  const openExpense = (accountId: string, e?: PlanExpense) => {
-    setModal({ entity: "expense", accountId, id: e?.id ?? null });
-    setForm({ ...emptyForm, label: e?.label || "", amount: e?.amount || "", applyTax: e?.applyTax || false, kind: e?.kind || "gasto" });
+  const openExpense = (e?: PlanExpense) => {
+    setModal({ entity: "expense", id: e?.id ?? null });
+    setForm({ ...emptyForm, accountId: e?.accountId || mainAccountId, label: e?.label || "", amount: e?.amount || "", applyTax: e?.applyTax || false, kind: e?.kind || "gasto" });
   };
-  const openTransfer = (accountId: string, t?: PlanTransfer) => {
-    const hasRest = plan.transfers.some((x) => x.fromId === accountId && x.mode === "rest" && x.id !== t?.id);
-    const target = plan.accounts.find((a) => a.id !== accountId) || realAccounts.find((a) => a.id !== accountId);
-    setModal({ entity: "transfer", accountId, id: t?.id ?? null });
-    setForm({ ...emptyForm, toId: t?.toId || target?.id || "", mode: t?.mode || (hasRest ? "fixed" : "rest"), amount: t?.amount || "", applyTax: t?.applyTax ?? true });
+  const openTransfer = (t?: PlanTransfer) => {
+    const fromId = t?.fromId || mainAccountId;
+    setModal({ entity: "transfer", id: t?.id ?? null });
+    setForm({
+      ...emptyForm,
+      accountId: fromId,
+      toId: t?.toId || realAccounts.find((a) => a.id !== fromId)?.id || "",
+      mode: t?.mode || "fixed",
+      amount: t?.amount || "",
+      applyTax: t?.applyTax ?? true,
+      keep: plan.accounts.find((a) => a.id === fromId)?.keep || "0",
+    });
   };
   const submitModal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!modal) return;
-    if (modal.entity === "income") {
-      if (modal.id) setIncome(modal.id, { label: form.label, amount: form.amount, accountId: form.accountId });
-      else update((p) => withAccount({ ...p, incomes: [...p.incomes, { id: uid(), label: form.label, amount: form.amount, accountId: form.accountId }] }, form.accountId, realAccounts));
-    } else if (modal.entity === "account") {
-      setAccount(modal.id, { startBalance: form.startBalance, keep: form.keep });
+    if (modal.entity === "account") {
+      setAccount(modal.id, { startBalance: form.startBalance });
     } else if (modal.entity === "expense") {
-      if (modal.id) setExpense(modal.id, { label: form.label, amount: form.amount, applyTax: form.applyTax, kind: form.kind });
-      else addExpense(modal.accountId, { label: form.label, amount: form.amount, applyTax: form.applyTax, kind: form.kind });
+      const expense = { accountId: form.accountId, label: form.label.trim(), amount: form.amount, applyTax: form.applyTax, kind: form.kind };
+      if (modal.id) setExpense(modal.id, expense);
+      else addExpense(expense);
     } else {
-      if (modal.id) setTransfer(modal.id, { toId: form.toId, mode: form.mode, amount: form.amount, applyTax: form.applyTax });
-      else update((p) => withAccount({ ...p, transfers: [...p.transfers, { id: uid(), fromId: modal.accountId, toId: form.toId, mode: form.mode, amount: form.amount, applyTax: form.applyTax }] }, form.toId, realAccounts));
+      saveTransfer(modal.id, { fromId: form.accountId, toId: form.toId, mode: form.mode, amount: form.amount, applyTax: form.applyTax }, form.keep);
     }
     setModal(null);
   };
@@ -274,9 +296,9 @@ export default function CalculatorView() {
         },
       };
       const saved = await savePlanApi(planName.trim() || autoPlanName(), data, planId || undefined);
-      confirmAction("Planificación guardada");
+      confirmAction("Plan guardado");
       setPlanId(saved.id);
-      setMessage({ ok: true, text: planId ? "Cambios guardados en el historial." : "Planificación guardada en el historial." });
+      setMessage({ ok: true, text: planId ? "Cambios guardados." : "Plan guardado. Lo encuentras en Planes guardados." });
     } catch (err) {
       setMessage({ ok: false, text: err instanceof Error ? err.message : "No se pudo guardar." });
     } finally {
@@ -299,7 +321,7 @@ export default function CalculatorView() {
     try {
       setHistory(await fetchPlansApi());
     } catch (err) {
-      setMessage({ ok: false, text: err instanceof Error ? err.message : "No se pudo cargar el historial." });
+      setMessage({ ok: false, text: err instanceof Error ? err.message : "No se pudieron cargar tus planes." });
     } finally {
       setHistoryLoading(false);
     }
@@ -333,7 +355,7 @@ export default function CalculatorView() {
       setHistoryOpen(false);
       setMessage({ ok: true, text: duplicate ? `Duplicada "${full.name}" con tus saldos de hoy.` : `Abriste "${full.name}".` });
     } catch (err) {
-      setMessage({ ok: false, text: err instanceof Error ? err.message : "No se pudo abrir la planificación." });
+      setMessage({ ok: false, text: err instanceof Error ? err.message : "No se pudo abrir el plan." });
     }
   };
 
@@ -341,7 +363,7 @@ export default function CalculatorView() {
     if (!pendingDelete) return;
     try {
       await deletePlanApi(pendingDelete.id);
-      confirmAction("Planificación eliminada", "delete");
+      confirmAction("Plan eliminado", "delete");
       setHistory((h) => h.filter((x) => x.id !== pendingDelete.id));
       if (planId === pendingDelete.id) setPlanId(null);
     } catch (err) {
@@ -351,314 +373,245 @@ export default function CalculatorView() {
     }
   };
 
-  const activeAccounts = result.accounts.filter((r) => r.incomes.length || r.incoming.length || r.outgoing.length || r.expenses.length);
-
   const modalAcc = modal?.entity === "account" ? plan.accounts.find((a) => a.id === modal.id) ?? null : null;
   const modalTitle = !modal
     ? ""
-    : modal.entity === "income"
-    ? modal.id ? "Editar ingreso" : "Nuevo ingreso"
     : modal.entity === "account"
-    ? `Configurar ${modalAcc?.name ?? "cuenta"}`
+    ? modalAcc?.name ?? "Cuenta"
     : modal.entity === "expense"
-    ? modal.id ? "Editar gasto" : "Nuevo gasto"
-    : modal.id ? "Editar transferencia" : "Nueva transferencia";
-  const modalIsEdit = modal?.entity === "account" ? true : !!modal?.id;
+    ? modal.id ? "Editar pago" : "Agregar un pago"
+    : modal.id ? "Editar traspaso" : "Mover dinero";
+  const pendingCards = cards.filter((c) => (c.currency || CURRENCY) === CURRENCY && !plan.expenses.some((e) => e.label === `Pago tarjeta ${c.name}`));
+  const totals = result.totals;
+  const hasContent = totals.income > 0 || plan.expenses.length > 0 || plan.transfers.length > 0;
+  const transferResult = (id: string) => result.accounts.flatMap((a) => a.outgoing).find((o) => o.id === id);
+  const sameAccount = modal?.entity === "transfer" && form.accountId === form.toId;
 
   return (
     <div className="space-y-6">
-      {/* Encabezado */}
-      <div className={`${card} p-5 sm:p-6 space-y-4`}>
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-950 flex items-center gap-2">
-              <Calculator className="w-6 h-6" aria-hidden="true" /> Calculadora de quincena
-            </h1>
-            <p className="text-xs text-zinc-500 mt-1">
-              Planifica cuánto dejar y cuánto transferir a cada cuenta. Usa tus saldos reales como punto de partida, pero nada de esto se registra en tus cuentas.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={ghostBtn} onClick={startNew}>
-              <FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" /> Nueva
-            </button>
-            <button type="button" className={ghostBtn} onClick={openHistory}>
-              <History className="w-3.5 h-3.5" aria-hidden="true" /> Historial
-            </button>
-            <button type="button" className={ghostBtn} onClick={copySummary}>
-              <Copy className="w-3.5 h-3.5" aria-hidden="true" /> Copiar resumen
-            </button>
-            <button type="button" className={primaryBtn} onClick={save} disabled={saving}>
-              <Save className="w-3.5 h-3.5" aria-hidden="true" /> {saving ? "Guardando…" : planId ? "Actualizar" : "Guardar"}
-            </button>
-          </div>
-        </div>
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <label className="flex-1 text-[11px] text-zinc-500 space-y-1">
-            <span>Nombre de la planificación</span>
-            <input className={input} value={planName} maxLength={120} onChange={(e) => setPlanName(e.target.value)} />
-          </label>
-          <div className="text-[11px] text-zinc-500 sm:pt-4">
-            Impuesto DGII: <strong className="text-zinc-800">{ratePct}%</strong> por transferencia (cámbialo en Configuración → Impuestos)
-          </div>
-        </div>
-        {message && (
-          <div role="status" className={`p-2.5 rounded-xl text-xs ${message.ok ? "bg-green-50 text-green-800 border border-green-200/70" : "bg-rose-50 text-rose-700 border border-rose-200/70"}`}>
-            {message.text}
-          </div>
-        )}
-        {result.errors.map((e) => (
-          <div key={e} role="alert" className="p-2.5 rounded-xl text-xs bg-rose-50 text-rose-700 border border-rose-200/70 flex items-center gap-2">
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {e}
-          </div>
-        ))}
-      </div>
+      <ScreenHeader
+        title="Calculadora"
+        keepSubtitle
+        subtitle="Reparte tu quincena antes de gastarla. Responde los pasos y verás cuánto te queda. Es solo un plan: no mueve dinero ni cambia tus cuentas."
+        actions={[
+          { label: "Planes guardados", icon: History, onClick: openHistory },
+          { label: "Empezar de nuevo", icon: FilePlus2, onClick: () => (hasContent ? setConfirmNew(true) : startNew()) },
+        ]}
+      />
 
       {realAccounts.length === 0 ? (
-        <div className={`${card} p-10 text-center text-xs text-zinc-500`}>
-          Necesitas al menos una cuenta en pesos (que no sea tarjeta de crédito) para planificar. Créala en Cuentas.
+        <div className={`${card} p-10 text-center text-sm text-zinc-500`}>
+          Para usar la calculadora necesitas una cuenta en pesos que no sea tarjeta de crédito. Agrégala en Cuentas.
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
-          <div className="xl:col-span-2 space-y-6">
-            {/* Ingresos */}
-            <section className={`${card} p-5 space-y-3`} aria-labelledby="calc-incomes">
-              <h2 id="calc-incomes" className="text-sm font-bold text-zinc-950">1. ¿Qué dinero entra?</h2>
-              {plan.incomes.length === 0 && <p className="text-xs text-zinc-400">Aún no hay ingresos. Agrega la quincena, freelance u otros.</p>}
-              {plan.incomes.map((inc) => {
-                const accName = realAccounts.find((a) => a.id === inc.accountId)?.name;
-                return (
-                  <div key={inc.id} className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-zinc-200/80 hover:bg-zinc-50">
-                    <button type="button" onClick={() => openIncome(inc)} className="flex-1 min-w-0 text-left cursor-pointer">
-                      <div className="text-sm font-semibold text-zinc-900 truncate">{inc.label || "Ingreso"}</div>
-                      <div className="text-[11px] text-zinc-400 truncate">{accName ? `Entra a ${accName}` : "Sin cuenta asignada"}</div>
-                    </button>
-                    <span className="text-sm font-bold text-zinc-950 shrink-0">{money(amt(inc.amount))}</span>
-                    <button type="button" className="p-2 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0" aria-label="Quitar ingreso" onClick={() => update((p) => ({ ...p, incomes: p.incomes.filter((i) => i.id !== inc.id) }))}>
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                );
-              })}
-              <button type="button" className={ghostBtn} onClick={() => openIncome()}>
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Agregar ingreso
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6 items-start">
+          <div className="xl:col-span-2 space-y-4 sm:space-y-6">
+            <Step n={1} title="¿Cuánto vas a recibir?" help="Tu quincena o cualquier dinero que vaya a entrar.">
+              <div className="space-y-5">
+                {plan.incomes.map((inc) => {
+                  const acc = realAccounts.find((a) => a.id === inc.accountId);
+                  return (
+                    <div key={inc.id} className="space-y-3">
+                      {plan.incomes.length > 1 && (
+                        <div className="flex items-center gap-1">
+                          <input
+                            className={input}
+                            value={inc.label}
+                            aria-label="¿De dónde viene?"
+                            placeholder="¿De dónde viene? Ej. Trabajo extra"
+                            onChange={(e) => setIncome(inc.id, { label: e.target.value })}
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Quitar ${inc.label || "ingreso"}`}
+                            className="w-11 h-11 -mr-3 flex items-center justify-center text-zinc-400 hover:text-rose-600 cursor-pointer shrink-0"
+                            onClick={() => update((p) => ({ ...p, incomes: p.incomes.filter((i) => i.id !== inc.id) }))}
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label className={fieldLabel}>
+                          <span>Monto (RD$)</span>
+                          <MoneyInput className={input} value={inc.amount} placeholder="Ej. 30,000" onChange={(e) => setIncome(inc.id, { amount: e.target.value })} />
+                        </label>
+                        <label className={fieldLabel}>
+                          <span>¿En qué cuenta cae?</span>
+                          <select className={input} value={inc.accountId} onChange={(e) => setIncome(inc.id, { accountId: e.target.value })}>
+                            <option value="">Elige una cuenta</option>
+                            {realAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                          </select>
+                          {acc && <span className="block font-normal text-zinc-500">Hoy tiene {money(acc.balance)}</span>}
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                className={ghostBtn}
+                onClick={() => update((p) => ({ ...p, incomes: [...p.incomes, { id: uid(), label: p.incomes.length ? "" : "Quincena", amount: "", accountId: mainAccountId }] }))}
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" /> {plan.incomes.length ? "Agregar otro ingreso" : "Agregar ingreso"}
               </button>
-            </section>
+            </Step>
 
-            {/* Cuentas */}
-            <section className="space-y-4" aria-labelledby="calc-accounts">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="calc-accounts" className="text-sm font-bold text-zinc-950">2. ¿Qué haces en cada cuenta?</h2>
-                {notInPlan.length > 0 && (
-                  <div className="flex items-center gap-2">
-                    <select className={`${input} w-48`} value={addAccountId} aria-label="Cuenta para agregar" onChange={(e) => setAddAccountId(e.target.value)}>
-                      <option value="">Agregar cuenta…</option>
-                      {notInPlan.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-                    </select>
-                    <button type="button" className={ghostBtn} disabled={!addAccountId} onClick={() => { update((p) => withAccount(p, addAccountId, realAccounts)); setAddAccountId(""); }}>
-                      <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Agregar
-                    </button>
+            <Step n={2} title="¿Qué tienes que pagar o ahorrar?" help="Alquiler, luz, comida, tarjetas, ahorro… lo que salga de ese dinero.">
+              {plan.expenses.length > 0 && (
+                <div className="divide-y divide-zinc-100">
+                  {plan.expenses.map((e) => (
+                    <PlanRow
+                      key={e.id}
+                      title={e.label || (e.kind === "ahorro" ? "Ahorro" : "Pago")}
+                      detail={`${e.kind === "ahorro" ? "Ahorro · sale" : "Sale"} de ${accountName(e.accountId)}`}
+                      amount={money(amt(e.amount))}
+                      onEdit={() => openExpense(e)}
+                      onRemove={() => update((p) => ({ ...p, expenses: p.expenses.filter((x) => x.id !== e.id) }))}
+                    />
+                  ))}
+                </div>
+              )}
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5">
+                <button type="button" className={ghostBtn} onClick={() => openExpense()}>
+                  <Plus className="w-4 h-4" aria-hidden="true" /> Agregar un pago
+                </button>
+                {pendingCards.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={ghostBtn}
+                    onClick={() => addExpense({ accountId: mainAccountId, label: `Pago tarjeta ${c.name}`, amount: String(c.balance), kind: "gasto", applyTax: true })}
+                  >
+                    <CreditCard className="w-4 h-4" aria-hidden="true" /> Pagar {c.name}: {money(c.balance)}
+                  </button>
+                ))}
+              </div>
+            </Step>
+
+            {realAccounts.length > 1 && (
+              <Step n={3} title="¿Quieres pasar dinero a otra cuenta?" help="Opcional. Si no vas a mover nada, sáltate este paso.">
+                {plan.transfers.length > 0 && (
+                  <div className="divide-y divide-zinc-100">
+                    {plan.transfers.map((t) => {
+                      const r = transferResult(t.id);
+                      return (
+                        <PlanRow
+                          key={t.id}
+                          title={`${accountName(t.fromId)} → ${accountName(t.toId)}`}
+                          detail={`${t.mode === "rest" ? "Todo lo que sobre" : "Cantidad fija"}${r && r.tax > 0 ? ` · impuesto ${money(r.tax)}` : ""}`}
+                          amount={money(r?.amount || 0)}
+                          onEdit={() => openTransfer(t)}
+                          onRemove={() => update((p) => ({ ...p, transfers: p.transfers.filter((x) => x.id !== t.id) }))}
+                        />
+                      );
+                    })}
                   </div>
                 )}
-              </div>
-
-              {plan.accounts.map((acc) => {
-                const r = resultFor(acc.id)!;
-                const expenses = plan.expenses.filter((e) => e.accountId === acc.id);
-                const transfers = plan.transfers.filter((t) => t.fromId === acc.id);
-                return (
-                  <div key={acc.id} className={`${card} p-5 space-y-4 ${r.issues.length ? "border-rose-300" : ""}`}>
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <button type="button" onClick={() => openAccount(acc)} className="flex items-center gap-2.5 text-left cursor-pointer group min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-zinc-100 flex items-center justify-center shrink-0"><Wallet className="w-4 h-4" aria-hidden="true" /></div>
-                        <div className="min-w-0">
-                          <h3 className="text-sm font-bold text-zinc-950 flex items-center gap-1.5 truncate">{acc.name} <Pencil className="w-3 h-3 text-zinc-300 group-hover:text-zinc-500 shrink-0" aria-hidden="true" /></h3>
-                          <p className="text-[11px] text-zinc-400">Saldo real hoy: {money(acc.realBalance)}</p>
-                        </div>
-                      </button>
-                      <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1.5 text-[11px]">
-                          <span className="px-2 py-1 rounded-lg bg-zinc-50 border border-zinc-200/70 text-zinc-600">Partida: <strong className="text-zinc-900">{money(amt(acc.startBalance))}</strong></span>
-                          <span className="px-2 py-1 rounded-lg bg-zinc-50 border border-zinc-200/70 text-zinc-600">Dejar: <strong className="text-zinc-900">{money(amt(acc.keep))}</strong></span>
-                        </div>
-                        <button type="button" className="p-2 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer" aria-label={`Quitar ${acc.name} del plan`} onClick={() => removeAccount(acc.id)}>
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {(r.incomes.length > 0 || r.incoming.length > 0) && (
-                      <div className="text-[11px] text-zinc-600 flex flex-wrap gap-1.5">
-                        {r.incomes.map((i, idx) => <span key={`i${idx}`} className="px-2 py-1 rounded-lg bg-green-50 text-green-800">+ {i.label}: {money(i.amount)}</span>)}
-                        {r.incoming.map((i, idx) => <span key={`t${idx}`} className="px-2 py-1 rounded-lg bg-sky-50 text-sky-800">+ desde {i.from}: {money(i.amount)}</span>)}
-                      </div>
-                    )}
-
-                    {/* Gastos planificados */}
-                    <div className="space-y-2">
-                      <div className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">Gastos planificados en esta cuenta</div>
-                      {expenses.map((e) => {
-                        const er = r.expenses.find((x) => x.id === e.id);
-                        return (
-                          <div key={e.id} className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-zinc-200/70 hover:bg-zinc-50">
-                            <button type="button" onClick={() => openExpense(acc.id, e)} className="flex-1 min-w-0 text-left cursor-pointer">
-                              <div className="text-xs font-semibold text-zinc-900 truncate">
-                                {e.label || "Gasto"}
-                                {e.kind === "ahorro" && <span className="ml-1 text-[11px] text-zinc-400">(ahorro)</span>}
-                              </div>
-                              {e.applyTax && <div className="text-[11px] text-amber-700">Impuesto DGII{er ? ` +${money(er.tax)}` : ""}</div>}
-                            </button>
-                            <span className="text-xs font-bold text-zinc-900 shrink-0">{money(amt(e.amount))}</span>
-                            <button type="button" className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0" aria-label="Quitar gasto" onClick={() => update((p) => ({ ...p, expenses: p.expenses.filter((x) => x.id !== e.id) }))}>
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        );
-                      })}
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button type="button" className={ghostBtn} onClick={() => openExpense(acc.id)}>
-                          <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Agregar gasto
-                        </button>
-                        {cards.map((c) => (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => addExpense(acc.id, { label: `Pago tarjeta ${c.name}`, amount: String(c.balance), applyTax: true })}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-50 border border-sky-200/70 text-[11px] font-medium text-sky-800 hover:bg-sky-100 cursor-pointer"
-                          >
-                            <CreditCard className="w-3 h-3" aria-hidden="true" /> Pagar {c.name} ({money(c.balance)})
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Transferencias */}
-                    <div className="space-y-2">
-                      <div className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">Transferir desde esta cuenta</div>
-                      {transfers.map((t) => {
-                        const tr = r.outgoing.find((x) => x.id === t.id);
-                        const toName = realAccounts.find((a) => a.id === t.toId)?.name || "—";
-                        return (
-                          <div key={t.id} className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-zinc-200/70 hover:bg-zinc-50">
-                            <button type="button" onClick={() => openTransfer(acc.id, t)} className="flex-1 min-w-0 text-left cursor-pointer flex items-center gap-1.5">
-                              <ArrowRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
-                              <div className="min-w-0">
-                                <div className="text-xs font-semibold text-zinc-900 truncate">{toName}</div>
-                                <div className="text-[11px] text-zinc-400">{t.mode === "rest" ? "El resto" : "Monto fijo"}{t.applyTax && tr ? ` · imp. ${money(tr.tax)}` : ""}</div>
-                              </div>
-                            </button>
-                            <span className="text-xs font-bold text-zinc-900 shrink-0">{money(tr?.amount || 0)}</span>
-                            <button type="button" className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0" aria-label="Quitar transferencia" onClick={() => update((p) => ({ ...p, transfers: p.transfers.filter((x) => x.id !== t.id) }))}>
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        );
-                      })}
-                      {realAccounts.length > 1 && (
-                        <button type="button" className={ghostBtn} onClick={() => openTransfer(acc.id)}>
-                          <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Transferencia
-                        </button>
-                      )}
-                    </div>
-
-                    <AccountFooter result={r} />
-                  </div>
-                );
-              })}
-            </section>
+                <button type="button" className={`${ghostBtn} w-full sm:w-auto`} onClick={() => openTransfer()}>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" /> Mover dinero
+                </button>
+              </Step>
+            )}
           </div>
 
-          {/* Resumen */}
-          <aside className={`${card} p-5 space-y-4 xl:sticky xl:top-6`} aria-labelledby="calc-summary">
-            <h2 id="calc-summary" className="text-sm font-bold text-zinc-950">3. Resumen</h2>
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-100 text-xs font-semibold" role="tablist">
-              {([["preview", "Vista previa"], ["applied", "Con gastos aplicados"]] as const).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={summaryView === id}
-                  onClick={() => setSummaryView(id)}
-                  className={`py-1.5 rounded-lg cursor-pointer ${summaryView === id ? "bg-white text-zinc-950 shadow-2xs" : "text-zinc-500"}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {activeAccounts.length === 0 && <p className="text-xs text-zinc-400">Agrega un ingreso, gastos o transferencias para ver el resumen.</p>}
-            <div className="space-y-3">
-              {activeAccounts.map((r) => (
-                <div key={r.id} className={`p-3 rounded-2xl border text-xs space-y-1.5 ${r.final < 0 || r.beforeExpenses < 0 ? "border-rose-300 bg-rose-50/50" : "border-zinc-200/80"}`}>
-                  <div className="flex justify-between font-bold text-zinc-950">
-                    <span>{r.name}</span>
-                    <span>{money(summaryView === "preview" ? r.beforeExpenses : r.final)}</span>
-                  </div>
-                  {r.outgoing.map((t) => (
-                    <div key={t.id} className="text-sky-800">
-                      <div className="flex justify-between gap-2">
-                        <span>→ Transferir a {t.to}</span>
-                        <span className="font-semibold whitespace-nowrap">{money(t.amount)}</span>
-                      </div>
-                      {t.tax > 0 && <div className="text-[11px] text-sky-700/80 text-right">+ impuesto {money(t.tax)}</div>}
-                    </div>
-                  ))}
-                  {summaryView === "preview" ? (
-                    <>
-                      <div className="text-[11px] text-zinc-500">Disponible antes de pagar. Gastos planificados:</div>
-                      {r.expenses.length === 0 && <div className="text-zinc-400">Ninguno</div>}
-                      {r.expenses.map((e) => (
-                        <div key={e.id} className="flex justify-between text-zinc-600">
-                          <span>• {e.label}{e.kind === "ahorro" ? " (ahorro)" : ""}</span>
-                          <span>{money(e.amount)}</span>
-                        </div>
-                      ))}
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex justify-between text-zinc-500">
-                        <span>Antes de pagar</span>
-                        <span>{money(r.beforeExpenses)}</span>
-                      </div>
-                      {r.expenses.map((e) => (
-                        <div key={e.id} className="flex justify-between text-zinc-600">
-                          <span>− {e.label}</span>
-                          <span>{money(e.amount + e.tax)}</span>
-                        </div>
-                      ))}
-                      <div className={`flex justify-between font-bold pt-1 border-t border-zinc-100 ${r.final < 0 ? "text-rose-600" : "text-green-700"}`}>
-                        <span>Queda</span>
-                        <span>{money(r.final)}</span>
-                      </div>
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            <dl className="pt-3 border-t border-zinc-100 space-y-1.5 text-xs">
-              {[
-                ["Ingresos", result.totals.income],
-                ["Transferencias", result.totals.transferred],
-                ["Impuestos DGII", result.totals.taxes],
-                ["Gastos", result.totals.expenses],
-                ["Ahorro", result.totals.savings],
-              ].map(([label, value]) => (
-                <div key={label as string} className="flex justify-between text-zinc-600">
-                  <dt>{label}</dt>
-                  <dd className="font-semibold text-zinc-900">{money(value as number)}</dd>
-                </div>
-              ))}
-              <div className="flex justify-between pt-2 border-t border-zinc-100 text-sm font-bold">
-                <dt>Te quedan en total</dt>
-                <dd className={result.totals.finalTotal < 0 ? "text-rose-600" : "text-zinc-950"}>{money(result.totals.finalTotal)}</dd>
+          {/* Resultado */}
+          <aside className={`${card} p-4 sm:p-5 space-y-4 xl:sticky xl:top-6`} aria-labelledby="calc-result">
+            <div>
+              <h2 id="calc-result" className="text-sm font-semibold text-zinc-500">Te quedarán</h2>
+              <div aria-live="polite" className={`text-3xl font-bold tracking-tight ${totals.finalTotal < 0 ? "text-rose-600" : "text-zinc-950"}`}>
+                {money(totals.finalTotal)}
               </div>
+              <p className="mt-1 text-[13px] text-zinc-500">
+                {hasContent
+                  ? "Lo que tienes hoy, más lo que entra, menos lo que sale."
+                  : "Esto es lo que tienes hoy. Escribe en el paso 1 cuánto vas a recibir."}
+              </p>
+            </div>
+
+            {result.errors.map((e) => (
+              <p key={e} role="alert" className="text-[13px] text-rose-600 flex items-start gap-1.5">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> {e}
+              </p>
+            ))}
+
+            <dl className="border-t border-zinc-100 pt-3 space-y-2 text-sm">
+              {([
+                ["Tienes hoy", result.accounts.reduce((s, r) => s + r.start, 0), "", true],
+                ["Entra", totals.income, "+", true],
+                ["Pagos", totals.expenses, "−", totals.expenses > 0],
+                ["Ahorro", totals.savings, "−", totals.savings > 0],
+                ["Impuesto por transferir", totals.taxes, "−", totals.taxes > 0],
+              ] as const)
+                .filter(([, , , show]) => show)
+                .map(([label, value, sign]) => (
+                  <div key={label} className="flex justify-between gap-3">
+                    <dt className="text-zinc-500">{label}</dt>
+                    <dd className="font-semibold text-zinc-950">{value ? sign : ""}{money(value)}</dd>
+                  </div>
+                ))}
             </dl>
+
+            <div className="border-t border-zinc-100 pt-3">
+              <h3 className="text-sm font-semibold text-zinc-950">Así queda cada cuenta</h3>
+              <div className="divide-y divide-zinc-100">
+                {plan.accounts.map((acc) => {
+                  const r = result.accounts.find((x) => x.id === acc.id)!;
+                  return (
+                    <div key={acc.id} className="py-1">
+                      <button type="button" onClick={() => openAccount(acc)} className="w-full min-h-11 flex items-center justify-between gap-2 text-left cursor-pointer">
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium text-zinc-950 truncate">{acc.name}</span>
+                          <span className="block text-[13px] text-zinc-500">Empieza con {money(r.start)}</span>
+                        </span>
+                        <span className={`text-sm font-semibold shrink-0 ${r.final < 0 ? "text-rose-600" : "text-green-700"}`}>{money(r.final)}</span>
+                        <ChevronRight className="w-4 h-4 text-zinc-300 shrink-0" aria-hidden="true" />
+                      </button>
+                      {r.issues.map((i) => (
+                        <p key={i} role="alert" className="pb-1.5 text-[13px] text-rose-600 flex items-start gap-1.5">
+                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> {i}
+                        </p>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+              {notInPlan.length > 0 && (
+                <select
+                  className={`${input} mt-2`}
+                  value=""
+                  aria-label="Incluir otra cuenta en el plan"
+                  onChange={(e) => { const id = e.target.value; update((p) => withAccount(p, id, realAccounts)); }}
+                >
+                  <option value="">Incluir otra cuenta…</option>
+                  {notInPlan.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              )}
+            </div>
+
+            <div className="border-t border-zinc-100 pt-4 space-y-3">
+              <label className={fieldLabel}>
+                <span>Nombre del plan</span>
+                <input className={input} value={planName} maxLength={120} onChange={(e) => setPlanName(e.target.value)} />
+              </label>
+              <div className="grid grid-cols-[auto_1fr] gap-2.5">
+                <button type="button" className={ghostBtn} onClick={copySummary}>
+                  <Copy className="w-4 h-4" aria-hidden="true" /> Copiar
+                </button>
+                <button type="button" className={primaryBtn} onClick={save} disabled={saving}>
+                  <Save className="w-4 h-4" aria-hidden="true" /> {saving ? "Guardando…" : planId ? "Guardar cambios" : "Guardar plan"}
+                </button>
+              </div>
+              {message && (
+                <p role="status" className={`text-[13px] ${message.ok ? "text-green-700" : "text-rose-600"}`}>{message.text}</p>
+              )}
+            </div>
           </aside>
         </div>
       )}
 
-      {/* Modal crear/editar (ingreso, cuenta, gasto, transferencia) */}
+      {/* Hoja para agregar o editar (pago, traspaso, cuenta) */}
       <AnimatePresence>
         {modal && (
           <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
@@ -669,112 +622,135 @@ export default function CalculatorView() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="sheet-panel w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+              className="sheet-panel w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
-                <h3 id="calc-modal-title" className="font-bold text-zinc-950 text-base">{modalTitle}</h3>
-                <button type="button" onClick={() => setModal(null)} aria-label="Cerrar" className="p-1 rounded-lg text-zinc-400 hover:text-zinc-900 transition-colors cursor-pointer">
+                <h3 id="calc-modal-title" className="font-bold text-zinc-950 text-lg">{modalTitle}</h3>
+                <button type="button" onClick={() => setModal(null)} aria-label="Cerrar" className="w-11 h-11 -mr-2 flex items-center justify-center text-zinc-400 hover:text-zinc-900 cursor-pointer">
                   <X className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
 
-              <form onSubmit={submitModal} className="space-y-3">
-                {modal.entity === "income" && (
+              <form onSubmit={submitModal} className="space-y-4">
+                {modal.entity === "account" && modalAcc && (
                   <>
-                    <label className="text-[11px] text-zinc-500 space-y-1 block">
-                      <span>Concepto</span>
-                      <input className={input} value={form.label} placeholder="Quincena, freelance…" onChange={(e) => setForm({ ...form, label: e.target.value })} />
+                    <label className={fieldLabel}>
+                      <span>¿Con cuánto empieza? (RD$)</span>
+                      <MoneyInput allowNegative className={input} value={form.startBalance} onChange={(e) => setForm({ ...form, startBalance: e.target.value })} />
+                      <span className="block font-normal text-zinc-500">
+                        Usamos el saldo que tenías registrado. Cámbialo si crees que tendrás otra cantidad cuando cobres.
+                      </span>
                     </label>
-                    <label className="text-[11px] text-zinc-500 space-y-1 block">
-                      <span>Monto</span>
-                      <MoneyInput className={input} value={form.amount} placeholder="30,000" onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+                    {amt(form.startBalance) !== modalAcc.realBalance && (
+                      <button type="button" className={`${ghostBtn} w-full`} onClick={() => setForm({ ...form, startBalance: String(modalAcc.realBalance) })}>
+                        <RotateCcw className="w-4 h-4" aria-hidden="true" /> Volver a {money(modalAcc.realBalance)}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="w-full min-h-11 text-sm font-semibold text-rose-600 cursor-pointer"
+                      onClick={() => { removeAccount(modalAcc.id); setModal(null); }}
+                    >
+                      Quitar esta cuenta del plan
+                    </button>
+                  </>
+                )}
+
+                {modal.entity === "expense" && (
+                  <>
+                    <SegmentedControl
+                      label="Tipo"
+                      value={form.kind}
+                      onChange={(kind) => setForm({ ...form, kind })}
+                      segments={[{ value: "gasto", label: "Es un pago" }, { value: "ahorro", label: "Es ahorro" }]}
+                    />
+                    <label className={fieldLabel}>
+                      <span>¿Para qué es?</span>
+                      <input required className={input} value={form.label} placeholder={form.kind === "ahorro" ? "Ej. Fondo de emergencia" : "Ej. Luz, alquiler, supermercado"} onChange={(e) => setForm({ ...form, label: e.target.value })} />
                     </label>
-                    <label className="text-[11px] text-zinc-500 space-y-1 block">
-                      <span>Entra a</span>
-                      <select className={input} value={form.accountId} onChange={(e) => setForm({ ...form, accountId: e.target.value })}>
-                        <option value="">Entra a…</option>
+                    <label className={fieldLabel}>
+                      <span>¿Cuánto? (RD$)</span>
+                      <MoneyInput required className={input} value={form.amount} placeholder="0.00" onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+                    </label>
+                    <label className={fieldLabel}>
+                      <span>¿De qué cuenta sale?</span>
+                      <select required className={input} value={form.accountId} onChange={(e) => setForm({ ...form, accountId: e.target.value })}>
+                        <option value="">Elige una cuenta</option>
                         {realAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                       </select>
                     </label>
                   </>
                 )}
 
-                {modal.entity === "account" && (
-                  <>
-                    <label className="text-[11px] text-zinc-500 space-y-1 block">
-                      <span>Saldo de partida</span>
-                      <MoneyInput allowNegative className={input} value={form.startBalance} onChange={(e) => setForm({ ...form, startBalance: e.target.value })} />
-                    </label>
-                    {modalAcc && amt(form.startBalance) !== modalAcc.realBalance && (
-                      <button type="button" className={ghostBtn} onClick={() => setForm({ ...form, startBalance: String(modalAcc.realBalance) })}>
-                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /> Volver al saldo real ({money(modalAcc.realBalance)})
-                      </button>
-                    )}
-                    <label className="text-[11px] text-zinc-500 space-y-1 block">
-                      <span>Dejar mínimo</span>
-                      <MoneyInput className={input} value={form.keep} onChange={(e) => setForm({ ...form, keep: e.target.value })} />
-                    </label>
-                  </>
-                )}
-
-                {modal.entity === "expense" && (
-                  <>
-                    <label className="text-[11px] text-zinc-500 space-y-1 block">
-                      <span>Concepto</span>
-                      <input className={input} value={form.label} placeholder="ITLA, pasaje, tarjeta…" onChange={(e) => setForm({ ...form, label: e.target.value })} />
-                    </label>
-                    <label className="text-[11px] text-zinc-500 space-y-1 block">
-                      <span>Monto</span>
-                      <MoneyInput className={input} value={form.amount} placeholder="0.00" onChange={(e) => setForm({ ...form, amount: e.target.value })} />
-                    </label>
-                    <label className="text-[11px] text-zinc-500 space-y-1 block">
-                      <span>Tipo</span>
-                      <select className={input} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as PlanExpense["kind"] })}>
-                        <option value="gasto">Gasto</option>
-                        <option value="ahorro">Ahorro</option>
-                      </select>
-                    </label>
-                    <div className="flex items-center gap-2 text-[11px] text-zinc-500">
-                      <Toggle checked={form.applyTax} onChange={(v) => setForm({ ...form, applyTax: v })} label="Cobra impuesto DGII" />
-                      <span>Cobra impuesto DGII por transferencia</span>
-                    </div>
-                  </>
-                )}
-
                 {modal.entity === "transfer" && (
                   <>
-                    <label className="text-[11px] text-zinc-500 space-y-1 block">
-                      <span>Cuenta destino</span>
-                      <select className={input} value={form.toId} onChange={(e) => setForm({ ...form, toId: e.target.value })}>
-                        <option value="">Transferir a…</option>
-                        {realAccounts.filter((a) => a.id !== modal.accountId).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-                      </select>
-                    </label>
-                    <label className="text-[11px] text-zinc-500 space-y-1 block">
-                      <span>Tipo de monto</span>
-                      <select className={input} value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value as PlanTransfer["mode"] })}>
-                        <option value="rest">El resto</option>
-                        <option value="fixed">Monto fijo</option>
-                      </select>
-                    </label>
-                    {form.mode === "fixed" && (
-                      <label className="text-[11px] text-zinc-500 space-y-1 block">
-                        <span>Monto a transferir</span>
-                        <MoneyInput className={input} value={form.amount} placeholder="0.00" onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className={fieldLabel}>
+                        <span>Sale de</span>
+                        <select
+                          required
+                          className={input}
+                          value={form.accountId}
+                          onChange={(e) => {
+                            const id = e.target.value;
+                            setForm({
+                              ...form,
+                              accountId: id,
+                              keep: plan.accounts.find((a) => a.id === id)?.keep || "0",
+                              mode: hasRest(id, modal.id) ? "fixed" : form.mode,
+                            });
+                          }}
+                        >
+                          {realAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                        </select>
+                      </label>
+                      <label className={fieldLabel}>
+                        <span>Llega a</span>
+                        <select required className={input} value={form.toId} onChange={(e) => setForm({ ...form, toId: e.target.value })}>
+                          {realAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                    {sameAccount && <p role="alert" className="text-[13px] text-rose-600">Elige dos cuentas distintas.</p>}
+                    <SegmentedControl
+                      label="¿Cuánto quieres mover?"
+                      value={form.mode}
+                      onChange={(mode) => setForm({ ...form, mode })}
+                      segments={[
+                        { value: "fixed", label: "Una cantidad" },
+                        { value: "rest", label: "Todo lo que sobre", disabled: hasRest(form.accountId, modal.id), title: "Solo un traspaso por cuenta puede llevarse lo que sobre" },
+                      ]}
+                    />
+                    {form.mode === "fixed" ? (
+                      <label className={fieldLabel}>
+                        <span>¿Cuánto? (RD$)</span>
+                        <MoneyInput required className={input} value={form.amount} placeholder="0.00" onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+                      </label>
+                    ) : (
+                      <label className={fieldLabel}>
+                        <span>¿Cuánto quieres dejar en {accountName(form.accountId)}? (RD$)</span>
+                        <MoneyInput className={input} value={form.keep} onChange={(e) => setForm({ ...form, keep: e.target.value })} />
+                        <span className="block font-normal text-zinc-500">Primero se apartan tus pagos y esta cantidad. Se mueve lo demás.</span>
                       </label>
                     )}
-                    <div className="flex items-center gap-2 text-[11px] text-zinc-500">
-                      <Toggle checked={form.applyTax} onChange={(v) => setForm({ ...form, applyTax: v })} label="Cobra impuesto DGII" />
-                      <span>Cobra impuesto DGII por transferencia</span>
-                    </div>
                   </>
                 )}
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100">
-                  <button type="button" onClick={() => setModal(null)} className="px-4 py-2 rounded-xl border border-zinc-200 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 cursor-pointer">
-                    Cancelar
-                  </button>
-                  <button type="submit" className={primaryBtn}>{modalIsEdit ? "Actualizar" : "Guardar"}</button>
+                {modal.entity !== "account" && (
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-medium text-zinc-950">Sumar el impuesto por transferir</div>
+                      <div className="text-[13px] text-zinc-500">
+                        {ratePct}% de la DGII, si se hace por transferencia bancaria
+                      </div>
+                    </div>
+                    <Switch checked={form.applyTax} onChange={(v) => setForm({ ...form, applyTax: v })} label="Sumar el impuesto por transferir" />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <button type="button" onClick={() => setModal(null)} className={ghostBtn}>Cancelar</button>
+                  <button type="submit" className={primaryBtn} disabled={sameAccount}>{modal.entity === "account" || modal.id ? "Guardar" : "Agregar"}</button>
                 </div>
               </form>
             </motion.div>
@@ -787,7 +763,7 @@ export default function CalculatorView() {
         <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setHistoryOpen(false)}>
           <div role="dialog" aria-modal="true" aria-labelledby="calc-history-title" className="sheet-panel w-full max-w-lg bg-white rounded-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h3 id="calc-history-title" className="text-base font-bold text-zinc-950">Planificaciones guardadas</h3>
+              <h3 id="calc-history-title" className="text-base font-bold text-zinc-950">Planes guardados</h3>
               <button type="button" aria-label="Cerrar historial" className="p-1.5 rounded-lg text-zinc-400 hover:bg-zinc-100 cursor-pointer" onClick={() => setHistoryOpen(false)}>
                 <X className="w-4 h-4" />
               </button>
@@ -795,7 +771,7 @@ export default function CalculatorView() {
             {historyLoading ? (
               <p className="text-xs text-zinc-400" role="status">Cargando…</p>
             ) : history.length === 0 ? (
-              <p className="text-xs text-zinc-400">Aún no has guardado planificaciones.</p>
+              <p className="text-xs text-zinc-400">Aún no has guardado ningún plan.</p>
             ) : (
               <ul className="divide-y divide-zinc-100">
                 {history.map((h) => (
@@ -829,34 +805,20 @@ export default function CalculatorView() {
 
       <ConfirmDialog
         open={!!pendingDelete}
-        title="Eliminar planificación"
+        title="Eliminar plan"
         message={`¿Eliminar "${pendingDelete?.name}" del historial? No afecta tus cuentas.`}
-        confirmLabel="Revertir"
+        confirmLabel="Eliminar"
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
       />
-    </div>
-  );
-}
-
-function AccountFooter({ result }: { result: AccountResult }) {
-  return (
-    <div className="pt-3 border-t border-zinc-100 space-y-1.5">
-      <div className="grid grid-cols-2 gap-3 text-xs">
-        <div>
-          <div className="text-[11px] text-zinc-500">Tendrá antes de pagar</div>
-          <div className={`font-bold ${result.beforeExpenses < 0 ? "text-rose-600" : "text-zinc-900"}`}>{money(result.beforeExpenses)}</div>
-        </div>
-        <div className="text-right">
-          <div className="text-[11px] text-zinc-500">Queda al final</div>
-          <div className={`text-base font-extrabold ${result.final < 0 ? "text-rose-600" : "text-green-700"}`}>{money(result.final)}</div>
-        </div>
-      </div>
-      {result.issues.map((i) => (
-        <p key={i} role="alert" className="text-[11px] text-rose-600 flex items-center gap-1.5">
-          <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" /> {i}
-        </p>
-      ))}
+      <ConfirmDialog
+        open={confirmNew}
+        title="Empezar de nuevo"
+        message="Se borrará lo que escribiste en este plan. Los planes guardados no cambian."
+        confirmLabel="Empezar de nuevo"
+        onConfirm={() => { startNew(); setConfirmNew(false); }}
+        onCancel={() => setConfirmNew(false)}
+      />
     </div>
   );
 }
